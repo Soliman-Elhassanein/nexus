@@ -1,4 +1,4 @@
-# Learning principles
+# Nexus — learning principles
 
 **Goal** — Maximize how much I can sustainably acquire, retain, understand and apply over my lifetime while improving my ability to learn.
 

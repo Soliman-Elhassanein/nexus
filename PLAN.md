@@ -1,4 +1,4 @@
-# Personal learning framework — implementation plan
+# Nexus — implementation plan
 
 [Learning principles](PRINCIPLES.md) · [Architecture](ARCHITECTURE.md)
 
