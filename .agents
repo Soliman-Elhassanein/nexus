@@ -1,0 +1,1 @@
+Follow AGENTS.md in this directory. Every change starts with a GitHub issue and goes through a dedicated branch and a pull request linked with Closes #<issue-number>. Never commit or push directly to main.

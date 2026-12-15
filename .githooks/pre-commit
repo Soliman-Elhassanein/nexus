@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ "$(git symbolic-ref -q HEAD)" = refs/heads/main ]; then
+  echo 'Direct commits to main are blocked. Use an issue branch and a linked PR.' >&2
+  exit 1
+fi
