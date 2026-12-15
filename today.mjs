@@ -1,0 +1,163 @@
+import { activate as paths } from 'learning-path'
+
+export function activate(ctx) {
+  const cleanup = [
+    paths(ctx),
+    ctx.registerView({ id: 'today', name: 'Today', mount: (root, signal) => mount(ctx, root, signal) }),
+    ctx.registerAction({ id: 'today-open', name: 'Nexus Today', run: () => ctx.app.openView('today') }),
+    ctx.placeAction({ id: 'today-sidebar', actionId: 'today-open', location: 'sidebar' })
+  ]
+  return () => cleanup.reverse().forEach(dispose => dispose())
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag)
+  if (text != null) node.textContent = text
+  if (className) node.className = className
+  return node
+}
+
+function button(text, run, primary = false) {
+  const node = element('button', text, primary ? 'nx-primary' : '')
+  node.type = 'button'
+  node.onclick = run
+  return node
+}
+
+function mount(ctx, root, signal) {
+  const page = element('div', null, 'nx-day')
+  const body = element('main')
+  const error = element('p')
+  error.setAttribute('role', 'alert')
+  page.append(error, body)
+  root.replaceChildren(page)
+  let plan, busy = false
+
+  async function send(action, values = {}) {
+    if (busy || signal.aborted) return
+    busy = true
+    page.setAttribute('aria-busy', 'true')
+    error.replaceChildren()
+    try {
+      plan = await ctx.call('nexus.today', action ? { ...values, action, date: plan.date, revision: plan.revision } : {})
+      if (!signal.aborted) render()
+    } catch (e) {
+      error.append(e.message || 'Cannot reach Nexus.', button('Refresh Today', () => send()))
+      error.scrollIntoView({ block: 'nearest' })
+    } finally {
+      busy = false
+      page.removeAttribute('aria-busy')
+    }
+  }
+
+  function form(action, fields, label, task) {
+    const box = element('form')
+    for (const [key, title, type = 'text', value = ''] of fields) {
+      const wrapper = element('label', title)
+      const input = element('input')
+      input.type = type
+      input.name = key
+      input.required = type !== 'checkbox'
+      input.maxLength = 500
+      if (type === 'checkbox') input.checked = !!value
+      else input.value = value
+      if (type === 'date') input.min = value
+      wrapper.append(input)
+      box.append(wrapper)
+    }
+    const submit = element('button', label, 'nx-primary')
+    box.append(submit)
+    if (task) box.append(button('Cancel', () => box.remove()))
+    box.onsubmit = event => {
+      event.preventDefault()
+      const values = Object.fromEntries(new FormData(box))
+      if (action === 'defer') values.blocking = box.elements.blocking.checked
+      send(action, { ...values, id: task?.id })
+    }
+    return box
+  }
+
+  function row(task) {
+    const active = ['ready', 'paused'].includes(task.status)
+    const gap = plan.gaps.find(g => g.id === task.gapId)
+    const item = element('article')
+    const info = element('div')
+    const next = plan.next === task.id
+    if (next) item.className = 'nx-next'
+    const status = !active || task.status === 'paused' ? task.status : next ? 'Up next' : ''
+    info.append(element('small', [status, task.minutes + ' min', gap && 'Revisit', task.carried && 'Carried forward'].filter(Boolean).join(' · ')),
+      element('strong', task.title), element('p', task.purpose))
+    if (gap) info.append(element('p', 'Resolution goal · ' + gap.proof))
+    item.append(info)
+    if (!active) return item
+    const controls = element('div', null, 'nx-controls')
+    const tomorrow = new Date(Date.parse(plan.date) + 86400000).toISOString().slice(0, 10)
+    const revisit = gap || task.block !== 'Morning' ? tomorrow : plan.date
+    const act = action => send(action, { id: task.id })
+    function edit(box) {
+      item.querySelector('form')?.remove()
+      item.append(box)
+      box.querySelector('input').focus()
+    }
+    if (task.status === 'paused') controls.append(button('Resume', () => act('resume')))
+    else controls.append(button('Pause', () => act('pause')))
+    if (!task.rest) controls.append(button('Defer', () => edit(form('defer', [
+      ['missing', 'What is unclear?', 'text', gap?.missing],
+      ['importance', 'Why does it matter?', 'text', gap?.importance],
+      ['blocking', 'Blocks the next step', 'checkbox', gap?.blocking],
+      ['next', 'Next action', 'text', gap?.action],
+      ['revisit', 'Revisit on', 'date', revisit],
+      ['proof', 'What would resolve it?', 'text', gap?.proof]
+    ], 'Save gap', task))))
+    controls.append(button(gap ? 'Resolve' : 'Finish', () => gap
+      ? edit(form('finish', [['evidence', 'How did you verify it?']], 'Save evidence', task))
+      : act('finish'), next))
+    item.append(controls)
+    return item
+  }
+
+  function render() {
+    body.replaceChildren(element('small', 'NEXUS   /   ' + plan.date))
+    if (!plan.goal) {
+      body.append(element('h1', 'Your learning goal'), form('goal', [['goal', 'What do you want to learn?']], 'Set goal'))
+      return
+    }
+    body.append(element('h1', plan.goal))
+    const bar = element('div', null, 'nx-controls')
+    for (const [mode, title] of [['full', 'Full day'], ['minimum', 'Minimum'], ['recovery', 'Recovery']]) {
+      const option = button(title, () => send('mode', { mode }), plan.mode === mode)
+      option.setAttribute('aria-pressed', String(plan.mode === mode))
+      bar.append(option)
+    }
+    bar.append(button('Learning Paths', () => ctx.app.openView('paths')), button('Refresh', () => send()))
+    body.append(bar, element('p', plan.mode === 'recovery' ? 'Rest today. Open gaps will stay on your list.'
+      : plan.remaining ? plan.remaining + ' minutes remaining' : 'No scheduled tasks left today.'))
+    if (plan.tasks.length) {
+      const meter = element('progress')
+      meter.max = plan.tasks.length
+      meter.value = plan.tasks.filter(t => t.status === 'done').length
+      meter.setAttribute('aria-label', 'Completed tasks')
+      body.append(meter, element('small', meter.value + ' of ' + meter.max + ' finished'))
+    }
+    let block
+    for (const task of plan.tasks) {
+      if (block !== task.block) {
+        block = task.block
+        body.append(element('h3', block))
+      }
+      body.append(row(task))
+    }
+    if (plan.gaps.length) body.append(element('h3', 'Understanding gaps'))
+    for (const gap of plan.gaps) {
+      const card = element('section')
+      card.append(element('small', gap.evidence ? 'Resolved' : gap.revisit + (gap.blocking ? ' · Blocking' : ' · Nonblocking')),
+        element('strong', gap.missing), element('p', gap.importance),
+        element('p', 'Next · ' + gap.action), element('p', 'Resolution goal · ' + gap.proof))
+      if (gap.evidence) card.append(element('p', 'Evidence · ' + gap.evidence))
+      body.append(card)
+    }
+  }
+  body.append(element('p', 'Loading today’s plan…'))
+  send()
+  return () => page.remove()
+}
