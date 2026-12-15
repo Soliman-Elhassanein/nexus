@@ -13,6 +13,8 @@ trap cleanup EXIT
 cp "$NEXUS/tests/host.mjs" "$script"
 export NEXUS_DB="$profile/nexus.sqlite" NEXUS_TOKEN=$(openssl rand -hex 32)
 export LH_DATA_DIR="$profile/data" LH_AUTH_FILE="$profile/auth.json" OPENROUTER_API_KEY=fixture
+mkdir -p "$LH_DATA_DIR/plugins/learning-path"
+node "$NEXUS/build-plugin.mjs" "$LP" "$LH_DATA_DIR/plugins/learning-path/dist"
 start() {
   node "$NEXUS/server.mjs" >"$profile/log" &
   pid=$!
@@ -42,6 +44,11 @@ assert.deepEqual(progress.attempts[0].answers, ['(4,6)'])
 assert.equal(progress.next.basedOn, activity)
 assert.match(progress.next.task, /Explain/)
 const endpoint = 'http://127.0.0.1:' + NEXUS_PORT
+const today = await (await fetch(endpoint + '/today', { headers: { Authorization: 'Bearer ' + NEXUS_TOKEN } })).json()
+assert.equal(today.goal, 'Add vectors')
+assert.equal(today.tasks[0].status, 'done')
+assert.equal(today.tasks[6].title, 'Sketch the vectors')
+assert.equal(today.remaining, 185)
 const send = body => fetch(endpoint + '/attempts', {
   method: 'POST', headers: { Authorization: 'Bearer ' + NEXUS_TOKEN }, body: JSON.stringify(body)
 })

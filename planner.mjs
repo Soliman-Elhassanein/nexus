@@ -1,0 +1,116 @@
+import { randomUUID } from 'node:crypto'
+
+export class PlanError extends Error {}
+
+export function localDate(now = new Date()) {
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0')].join('-')
+}
+
+function required(value) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 500) {
+    throw new PlanError('Use 1–500 characters per field.')
+  }
+  return value.trim()
+}
+
+function block(name, first, second) {
+  return [
+    ['Recall without notes', 'Bring earlier learning back to mind.', 10],
+    first,
+    ['Take a break', 'Step away and rest.', 10],
+    second,
+    ['Consolidate', 'Summarize what stuck and choose your next step.', 10]
+  ].map(([title, purpose, minutes = 45], index) => ({
+    id: name + index, block: name, title, purpose, minutes, rest: index === 2, status: 'ready'
+  }))
+}
+
+function newDay(date, previous, gaps) {
+  const morning = block('Morning',
+    ['Learn one idea', 'Work through a new concept in your goal.'],
+    ['Reconstruct an example', 'Try the example again without looking.'])
+  const evening = block('Evening',
+    ['Explain the idea', 'Describe why it works in your own words.'],
+    ['Apply it independently', 'Solve a fresh problem without help.'])
+  const full = [...morning, ...evening]
+  schedule({ date, full }, gaps)
+  // Carry a single priority into an existing slot. Never accumulate missed hours.
+  const missed = previous?.full.find(t => t.minutes === 45 && !t.gapId && ['ready', 'paused'].includes(t.status))
+  const free = full.find(t => t.minutes === 45 && !t.gapId)
+  if (missed && free) Object.assign(free, { title: missed.title, purpose: missed.purpose, carried: true })
+  const minimum = [{ id: 'minimum', block: 'Minimum', title: 'Recall one idea',
+    purpose: 'Retrieve one idea from memory and choose the next task.', minutes: 5, status: 'ready' }]
+  return { date, mode: 'full', full, minimum, recovery: [] }
+}
+
+function schedule(day, gaps) {
+  const due = gaps.filter(g => !g.evidence && g.revisit <= day.date)
+    .sort((a, b) => Number(b.blocking) - Number(a.blocking) || a.revisit.localeCompare(b.revisit))
+  for (const gap of due) {
+    if (day.full.some(t => t.gapId === gap.id)) continue
+    const slot = day.full.find(t => t.minutes === 45 && t.status === 'ready' && !t.gapId
+      && (gap.created < day.date || (gap.block === 'Morning' && t.block === 'Evening')))
+    if (slot) Object.assign(slot, { gapId: gap.id, title: gap.action, purpose: gap.missing, carried: false })
+  }
+}
+
+function update(day, gaps, input) {
+  if (input.action === 'mode') {
+    if (!['full', 'minimum', 'recovery'].includes(input.mode)) throw new PlanError('Invalid workload.')
+    day.mode = input.mode
+    return
+  }
+  const task = day[day.mode].find(t => t.id === input.id)
+  if (!task || !['ready', 'paused'].includes(task.status)) throw new PlanError('Task unavailable.')
+  if (input.action === 'pause' && task.status === 'ready') task.status = 'paused'
+  else if (input.action === 'resume' && task.status === 'paused') task.status = 'ready'
+  else if (input.action === 'finish') {
+    if (task.gapId) {
+      const gap = gaps.find(g => g.id === task.gapId)
+      gap.evidence = required(input.evidence)
+      gap.resolved = day.date
+    }
+    task.status = 'done'
+  } else if (input.action === 'defer' && !task.rest) {
+    const { revisit, blocking } = input
+    if (typeof revisit !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(revisit)
+        || !Number.isFinite(Date.parse(revisit)) || new Date(revisit).toISOString().slice(0, 10) !== revisit
+        || revisit < day.date || typeof blocking !== 'boolean') throw new PlanError('Check the revisit date and blocking status.')
+    const details = { missing: required(input.missing), importance: required(input.importance),
+      action: required(input.next), proof: required(input.proof), blocking, revisit }
+    const old = gaps.find(g => g.id === task.gapId)
+    if (old) {
+      if (revisit === day.date) throw new PlanError('Choose a later date to defer this review again.')
+      Object.assign(old, details)
+    } else gaps.push({ ...details, id: randomUUID(), created: day.date, block: task.block })
+    task.status = 'deferred'
+  } else throw new PlanError('Invalid task action.')
+}
+
+export function training(db, date, input = null) {
+  db.exec('CREATE TABLE IF NOT EXISTS training_days (date TEXT PRIMARY KEY, plan TEXT NOT NULL)')
+  const last = db.prepare('SELECT plan FROM training_days ORDER BY date DESC LIMIT 1').get()
+  const previous = last && JSON.parse(last.plan)
+  if (previous?.date > date) throw new PlanError('Check the server clock.')
+  const gaps = previous?.gaps.filter(g => !g.evidence) ?? []
+  const plan = previous?.date === date ? previous : {
+    ...newDay(date, previous, gaps), goal: previous?.goal ?? '', revision: 0, gaps
+  }
+  if (input !== null) {
+    if (input?.date !== date || input.revision !== plan.revision) throw new PlanError('Plan changed. Refresh Today.')
+    if (input.action === 'goal' && !plan.goal) plan.goal = required(input.goal)
+    else if (plan.goal) update(plan, plan.gaps, input)
+    else throw new PlanError('Set a goal first.')
+    plan.revision++
+  }
+  schedule(plan, plan.gaps)
+  if (input !== null || previous?.date !== date) {
+    db.prepare('INSERT OR REPLACE INTO training_days VALUES (?, ?)').run(date, JSON.stringify(plan))
+  }
+  const tasks = plan[plan.mode]
+  const pending = tasks.filter(t => ['ready', 'paused'].includes(t.status))
+  return { date, revision: plan.revision, goal: plan.goal, mode: plan.mode, gaps: plan.gaps,
+    tasks, next: pending.find(t => t.status === 'ready')?.id ?? pending[0]?.id,
+    remaining: pending.reduce((sum, t) => sum + t.minutes, 0) }
+}

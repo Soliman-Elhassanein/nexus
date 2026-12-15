@@ -32,6 +32,19 @@ function attempts(session, link) {
   return results
 }
 
+async function request(route, body) {
+  const { NEXUS_TOKEN, NEXUS_PORT = '47831' } = process.env
+  if (!NEXUS_TOKEN) throw Error('Set NEXUS_TOKEN')
+  const response = await fetch('http://127.0.0.1:' + Number(NEXUS_PORT) + route, {
+    method: body ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(5000),
+    headers: { Authorization: 'Bearer ' + NEXUS_TOKEN, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  })
+  const data = await response.json()
+  if (!response.ok) throw Error(data.error || 'Nexus request failed')
+  return data
+}
+
 exports.attempts = attempts
 exports.activate = function (ctx) {
   let forChat
@@ -45,18 +58,11 @@ exports.activate = function (ctx) {
   ctx.cleanup(ctx.handle('nexus.sync', async ({ chatId }) => {
     const { link } = await forChat({ chatId })
     const results = []
-    const { NEXUS_TOKEN, NEXUS_PORT = '47831' } = process.env
-    if (!NEXUS_TOKEN) throw Error('Set NEXUS_TOKEN')
     for (const attempt of attempts(ctx.learning.getSession(chatId), link)) {
-      const response = await fetch('http://127.0.0.1:' + Number(NEXUS_PORT) + '/attempts', {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
-        headers: { Authorization: 'Bearer ' + NEXUS_TOKEN, 'Content-Type': 'application/json' },
-        body: JSON.stringify(attempt)
-      })
-      if (!response.ok) throw Error('Nexus rejected attempt: ' + response.status)
-      results.push(await response.json())
+      results.push(await request('/attempts', attempt))
     }
     return results
   }))
+  ctx.cleanup(ctx.handle('nexus.today', input => request('/today', input?.action ? input : undefined)))
   return dispose
 }

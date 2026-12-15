@@ -1,3 +1,4 @@
+import { training, localDate, PlanError } from './planner.mjs'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
@@ -51,18 +52,22 @@ createServer(async (req, res) => {
   }
   if (req.headers.authorization !== 'Bearer ' + NEXUS_TOKEN) return reply(401, { error: 'Unauthorized' })
   try {
+    if (req.method === 'GET' && req.url === '/today') return reply(200, training(db, localDate()))
     const match = /^\/progress\/([a-f0-9]{64})$/.exec(req.url)
     if (req.method === 'GET' && match) return progress(match[1], reply)
-    if (req.method !== 'POST' || req.url !== '/attempts') return reply(404, { error: 'Unknown route' })
+    if (req.method !== 'POST' || !['/attempts', '/today'].includes(req.url)) return reply(404, { error: 'Unknown route' })
     const chunks = []
     let size = 0
     for await (const chunk of req) {
       size += chunk.length
-      if (size > 65536) return reply(413, { error: 'Attempt too large' })
+      if (size > 65536) return reply(413, { error: 'Request too large' })
       chunks.push(chunk)
     }
-    record(JSON.parse(Buffer.concat(chunks).toString()), reply)
+    const body = JSON.parse(Buffer.concat(chunks).toString())
+    if (req.url === '/today') return reply(200, training(db, localDate(), body ?? {}))
+    record(body, reply)
   } catch (error) {
+    if (error instanceof PlanError) return reply(422, { error: error.message })
     if (error instanceof SyntaxError) return reply(400, { error: 'Invalid JSON' })
     console.error(error.message)
     reply(500, { error: 'Could not process request' })

@@ -9,13 +9,8 @@ import { createTeacherAgent, createPracticeAgent } from './src/agent/teacher-age
 import { chatStore } from './src/store/chats.ts'
 import { runningTurn } from './src/server/turn-runs.ts'
 
-const { LP, LH_DATA_DIR, NEXUS } = process.env
+const { LP, LH_DATA_DIR } = process.env
 const plugin = LH_DATA_DIR + '/plugins/learning-path'
-const dist = plugin + '/dist'
-fs.cpSync(LP + '/dist', dist, { recursive: true })
-fs.copyFileSync(NEXUS + '/adapter.cjs', dist + '/adapter.cjs')
-const manifest = JSON.parse(fs.readFileSync(dist + '/manifest.json'))
-fs.writeFileSync(dist + '/manifest.json', JSON.stringify({ ...manifest, backend: 'adapter.cjs' }))
 const { makePath } = await import(LP + '/tests/fixtures.ts')
 const path = makePath()
 fs.mkdirSync(plugin + '/data/paths', { recursive: true })
@@ -65,6 +60,16 @@ const tool = (name, args) => () => fauxAssistantMessage(
 try {
   await host.setCommunityEnabled(true)
   await host.setEnabled('learning-path', true)
+  const initial = await call('nexus.today', {})
+  const goal = await call('nexus.today', { action: 'goal', date: initial.date, revision: initial.revision, goal: 'Add vectors' })
+  assert.equal(goal.remaining, 240)
+  const finished = await call('nexus.today', { action: 'finish', date: goal.date, revision: goal.revision, id: goal.next })
+  const deferred = await call('nexus.today', {
+    action: 'defer', date: finished.date, revision: finished.revision, id: finished.next,
+    missing: 'Why add separately?', importance: 'Displacement', next: 'Sketch the vectors',
+    proof: 'Explain both axes', blocking: false, revisit: finished.date
+  })
+  assert.equal(deferred.tasks[6].title, 'Sketch the vectors')
   const manual = chatStore.createChat('Manual fallback', 'practice')
   await assert.rejects(call('nexus.sync', { chatId: manual.id }))
   await launcher.attach({ pathId: path.id, nodeId: 'n-holistic', chatId: manual.id, kind: 'practice' })
