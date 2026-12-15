@@ -20,7 +20,7 @@ bash tests/smoke.sh "$work/lh" "$work/lp"
 
 The test loads a temporary copy of Learning Paths with adapter.cjs as the backend entry. The wrapper calls the original backend and reuses its sessions.forChat handler to resolve the path node. Keep upstream licenses with their respective checkouts. Both projects use AGPLv3.
 
-The Learning Paths launcher prepares teaching and practice prompts and calls the LearnHarness chat creation route in process. A map stands in for browser storage. The test delivers the staged prompts to the real chat handler with scripted model replies and a scripted learner answer. It also attaches an existing practice chat manually. Desktop navigation, live model quality and human interaction remain unverified.
+The Learning Paths launcher prepares teaching and practice prompts and calls the LearnHarness chat creation route in process. A map stands in for browser storage. The test delivers the staged prompts to the real chat handler with scripted model replies and a scripted learner answer. It also attaches an existing practice chat manually. The separate desktop check below covers navigation and live inference.
 
 The plugin calls nexus.sync twice for the linked practice chat. The host exits and the server restarts with the same database. The test expects one answer, (4,6), and a request to explain the solution. A separate assisted attempt changes the recommendation to independent practice. The test removes the profile and database on exit.
 
@@ -33,3 +33,16 @@ For a persistent run, set NEXUS_DB to a private SQLite file outside the checkout
 - GET /progress/{concept} returns the evidence and a next task based on the most recently inserted attempt. This prototype assumes one profile and chronological sync. Independent success prompts explanation. Other outcomes prompt a retry.
 
 Sync is an explicit backend call with { chatId }. It covers native text practice only. Unanswered, pending and dismissed problems are omitted. The integration has no desktop sync control yet.
+
+## Live desktop verification, 2026-12-15
+
+Ran the same pinned checkouts in Electron 44.9.3 against a local Next.js development server, with an isolated profile and Sonnet through the LearnHarness Claude Code provider. The model generated the prompts and verdicts live. Browser automation supplied the learner answers. This tests integration, not a human learner's progress.
+
+1. Seed a one-node path for adding two vectors and open Learning Paths in the desktop sidebar. Use Start Teaching Chat. The staged prompt arrived automatically. The model explained coordinate addition, then accepted (3,4) for (4,-2) + (-1,6).
+2. Return to that node and use Start Practice Chat. The model asked for (3,-2) + (5,4). Calling nexus.sync while the problem was open returned an empty list.
+3. Submit the calculation yielding (8,2) through the practice editor. The host recorded solved with a null hint rung. Call nexus.sync twice through the plugin transport with the practice chat ID. The same activity returned duplicate false then true.
+4. Stop Electron, the LearnHarness web server and Nexus. Restart only Nexus with the same database. GET /progress/{concept} returned exactly one attempt, its answer and verdict, and an explanation task based on that activity.
+
+The seeded path had no Architect conversation. Its architect.get lookup returned HTTP 500 for the missing session. Both child sessions still worked. Creating a path through Architect remains untested.
+
+Learning Paths marked the node consolidated after the teaching probe. Nexus should keep that label separate from evidence of delayed recall or transfer.
