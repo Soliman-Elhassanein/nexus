@@ -1,3 +1,5 @@
+import { tagPractice, pendingPractice } from './practice.mjs'
+import { reviewQueue } from './retention.mjs'
 import { randomUUID } from 'node:crypto'
 
 import { PlanError, required, selected, loadCurriculum, saveCurriculum, changeChapter, chapterView } from './curriculum.mjs'
@@ -128,7 +130,8 @@ function planDay(db, date, input) {
     else if (['mode', 'pause', 'resume', 'finish', 'defer'].includes(input.action)) {
       update(plan, plan.gaps, input, selected(course))
     } else {
-      changeChapter(course, input, date)
+      if (input.action === 'tag') tagPractice(db, course, input, date)
+      else changeChapter(course, input, date)
       saveCurriculum(db, course)
     }
     plan.revision++
@@ -139,7 +142,7 @@ function planDay(db, date, input) {
   }
   const tasks = guidance(plan, selected(course))
   const pending = tasks.filter(t => ['ready', 'paused'].includes(t.status))
-  return { ...chapterView(course), date, revision: plan.revision, goal: plan.goal, mode: plan.mode, gaps: plan.gaps,
+  return { ...chapterView(course), practice: pendingPractice(db, course), reviews: reviewQueue(course), date, revision: plan.revision, goal: plan.goal, mode: plan.mode, gaps: plan.gaps,
     tasks, next: pending.find(t => t.status === 'ready')?.id ?? pending[0]?.id,
     remaining: pending.reduce((sum, t) => sum + t.minutes, 0) }
 }

@@ -1,3 +1,5 @@
+import { practiceGrade } from './practice.mjs'
+import { loadCurriculum } from './curriculum.mjs'
 import { training, localDate, PlanError } from './planner.mjs'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
@@ -33,12 +35,15 @@ function record(body, reply) {
 
 function progress(concept, reply) {
   const attempts = history.all(concept).map(row => ({ activity: row.id, ...JSON.parse(row.evidence) }))
+  const grades = new Map(loadCurriculum(db).chapters.flatMap(c =>
+    c.evidence.filter(e => e.activity).map(e => [e.activity, e.outcome])))
+  for (const attempt of attempts) attempt.grade = grades.get(attempt.activity) ?? practiceGrade(attempt)
   const last = attempts.at(-1)
   if (!last) return reply(404, { error: 'Unknown concept' })
-  const independent = last.outcome === 'solved' && last.rung === null
+  const independent = last.grade === 'Demonstrated'
   const next = {
     task: independent ? 'Explain the solution in your own words' : 'Retry the problem without hints',
-    reason: independent ? 'Solved without a recorded hint. Explanation remains untested.'
+    reason: independent ? 'Graded as independent. Check the explanation separately.'
       : 'The last attempt did not establish independent success.',
     basedOn: last.activity
   }

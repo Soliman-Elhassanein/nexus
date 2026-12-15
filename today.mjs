@@ -1,9 +1,14 @@
-import { chapterPanel } from './chapter-view.mjs'
+import { chapterPanel, reviewPanel } from './chapter-view.mjs'
 import { activate as paths } from 'learning-path'
 
 export function activate(ctx) {
   const cleanup = [
     paths(ctx),
+    ctx.registerAction({ id: 'sync-practice', name: 'Sync practice to Nexus', run: async context => {
+      await ctx.call('nexus.sync', { chatId: context.sessionId })
+      ctx.app.openView('today')
+    } }),
+    ctx.placeAction({ id: 'sync-practice-bar', actionId: 'sync-practice', location: 'top-bar', sessions: ['practice'] }),
     ctx.registerView({ id: 'today', name: 'Today', mount: (root, signal) => mount(ctx, root, signal) }),
     ctx.registerAction({ id: 'today-open', name: 'Nexus Today', run: () => ctx.app.openView('today') }),
     ctx.placeAction({ id: 'today-sidebar', actionId: 'today-open', location: 'sidebar' })
@@ -77,8 +82,8 @@ function mount(ctx, root, signal) {
     box.onsubmit = event => {
       event.preventDefault()
       const values = Object.fromEntries(new FormData(box))
-      if (action === 'defer') values.blocking = box.elements.blocking.checked
-      send(action, { ...values, id: task?.id, chapter: task?.chapter })
+      for (const input of box.querySelectorAll('input[type=checkbox]')) values[input.name] = input.checked
+      send(action, { ...values, id: task?.id, chapter: task?.chapter, index: task?.index })
     }
     return box
   }
@@ -149,6 +154,7 @@ function mount(ctx, root, signal) {
       meter.setAttribute('aria-label', 'Completed tasks')
       body.append(meter, element('small', meter.value + ' of ' + meter.max + ' finished'))
     }
+    if (plan.reviews.length) body.append(reviewPanel(plan, send, element, button, form))
     body.append(chapterPanel(plan, send, element, button, form))
     let block
     for (const task of plan.tasks) {

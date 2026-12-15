@@ -1,3 +1,4 @@
+import { scheduleFor, tomorrow } from './retention.mjs'
 import { randomUUID } from 'node:crypto'
 
 import { passes, skills, outcomes } from './stages.mjs'
@@ -51,7 +52,8 @@ export function changeChapter(course, input, date) {
     course.active = choice(input.chapter, course.chapters.map(c => c.id))
     return
   }
-  const chapter = selected(course)
+  const chapter = ['retrieve', 'snooze'].includes(input.action)
+    ? course.chapters.find(c => c.id === input.chapter) : selected(course)
   if (!chapter || chapter.id !== input.chapter) throw new PlanError('Select a chapter first.')
   const check = chapter.checks.at(-1)
   switch (input.action) {
@@ -75,9 +77,34 @@ export function changeChapter(course, input, date) {
       check.completed = date
       check.status = 'reviewed'
       break
+    case 'correct': {
+      const entry = Number.isInteger(input.index) && chapter.evidence[input.index]
+      if (!entry) throw new PlanError('Select an existing assessment.')
+      const outcome = choice(input.outcome, outcomes)
+      if (entry.outcome === outcome) throw new PlanError('Choose a different grade.')
+      entry.corrections ??= []
+      entry.corrections.push({ date, previous: entry.outcome, reason: required(input.reason) })
+      entry.outcome = outcome
+      break
+    }
+    case 'retrieve':
+    case 'snooze': {
+      const review = scheduleFor(chapter)
+      if (!review || review.available > date) throw new PlanError('No review due.')
+      if (input.action === 'snooze') {
+        chapter.snooze = { until: tomorrow(date), question: review.question, count: review.reviews }
+      } else {
+        chapter.evidence.push({ date, skill: 'Recall', concept: true, delayed: true, task: review.question,
+          answer: required(input.answer), outcome: choice(input.outcome, outcomes) })
+      }
+      break
+    }
     case 'assess':
+      if (input.concept && (input.concept !== true || input.skill !== 'Recall')) {
+        throw new PlanError('Only tag unaided concept retrieval tasks under Recall.')
+      }
       chapter.evidence.push({ date, skill: choice(input.skill, skills), outcome: choice(input.outcome, outcomes),
-        task: required(input.task), answer: required(input.answer) })
+        task: required(input.task), answer: required(input.answer), concept: input.concept === true })
       break
     default:
       throw new PlanError('Unknown chapter action.')

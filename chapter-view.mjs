@@ -74,7 +74,8 @@ export function chapterPanel(plan, send, element, button, form) {
   const head = element('div', null, 'nx-controls')
   head.append(button('Record evidence', () => edit(form('assess', [
     ['skill', 'Skill', skills], ['task', 'Question or task'], ['answer', 'Your answer and any help used'],
-    ['outcome', 'Self-assessment', outcomes]
+    ['outcome', 'Self-assessment', outcomes],
+    ['concept', 'Schedule concept recall with FSRS (Recall only, exclude flashcards)', 'checkbox']
   ], 'Save assessment', fields)), true))
   panel.append(head)
   const grid = element('div', null, 'nx-skills')
@@ -96,8 +97,51 @@ export function chapterPanel(plan, send, element, button, form) {
     const item = element('section')
     item.append(element('small', '#' + (index + 1) + ' · ' + entry.date + ' · ' + entry.skill + ' · ' + entry.outcome),
       element('strong', entry.task), element('p', entry.answer))
+    if (entry.activity) item.append(element('p', 'Host verdict · ' + entry.verdict + ' · Hint level ' + (entry.rung ?? 'none')))
+    for (const change of entry.corrections ?? []) {
+      item.append(element('p', change.date + ' · Previously ' + change.previous + ' · ' + change.reason))
+    }
+    item.append(button('Correct grade', () => edit(form('correct', [
+      ['outcome', 'Correct grade', outcomes.filter(value => value !== entry.outcome)],
+      ['reason', 'Why did the grade change?']
+    ], 'Apply correction', { ...fields, index }))))
     history.append(item)
   })
   panel.append(grid, history)
+  if (plan.practice.length) {
+    const inbox = element('details')
+    inbox.append(element('summary', 'Recent synced practice · ' + plan.practice.length))
+    inbox.append(element('p', 'Only tag concept recall for this chapter. Leave flashcards and unrelated problems untagged.'))
+    for (const entry of plan.practice) {
+      const item = element('section')
+      item.append(element('strong', entry.question), element('p', entry.answers.join(' / ')),
+        element('p', entry.grade + ' · ' + entry.verdict),
+        button('Schedule recall for ' + chapter.title, () => action('tag', { activity: entry.activity })))
+      inbox.append(item)
+    }
+    panel.append(inbox)
+  }
   return panel
+}
+
+export function reviewPanel(plan, send, element, button, form) {
+  const box = element('details', null, 'nx-course')
+  const due = plan.reviews.filter(r => r.available <= plan.date)
+  box.open = due.length > 0 && plan.mode !== 'recovery'
+  box.append(element('summary', 'Concept reviews · ' + due.length + ' due'))
+  for (const review of plan.reviews) {
+    const item = element('section')
+    const chapter = review.chapter
+    item.append(element('strong', review.title), element('small', 'Next · ' + review.available +
+      ' · Stability ' + review.stability.toFixed(1) + ' days'))
+    if (review.available <= plan.date) {
+      item.append(element('p', review.question),
+        form('retrieve', [['answer', 'Your answer and any hints'], ['outcome', 'Result', outcomes]],
+          'Record review', { chapter }),
+        button('Later today', () => item.remove()),
+        button('Defer to tomorrow', () => send('snooze', { chapter })))
+    }
+    box.append(item)
+  }
+  return box
 }
