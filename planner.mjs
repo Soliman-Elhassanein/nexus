@@ -1,3 +1,4 @@
+import { adjust, weekly, chooseLoad } from './weekly.mjs'
 import { tagPractice, pendingPractice } from './practice.mjs'
 import { reviewQueue } from './retention.mjs'
 import { randomUUID } from 'node:crypto'
@@ -52,21 +53,23 @@ function schedule(day, gaps) {
   }
 }
 
-function guidance(plan, chapter) {
+function guidance(plan, chapter, summary) {
   // Overlay guidance only on available work. Keep the original day record intact.
   const tasks = plan[plan.mode].map(task => ({ ...task }))
   const work = tasks.find(t => t.minutes === 45 && t.status === 'ready' && !t.gapId && !t.chapterId)
   if (chapter && work) {
     const review = chapter.checks.at(-1)?.status === 'accepted'
+    work.review = review
     work.title = review ? 'Review ' + chapter.prerequisite : chapter.pass + ' · ' + chapter.title
     work.purpose = review ? chapter.resource : passes[chapter.pass]
     work.carried = false
     work.chapterId = chapter.id
   }
+  adjust(tasks, summary)
   return tasks
 }
 
-function update(day, gaps, input, chapter) {
+function update(day, gaps, input, chapter, summary) {
   if (input.action === 'mode') {
     if (!['full', 'minimum', 'recovery'].includes(input.mode)) throw new PlanError('Invalid workload.')
     day.mode = input.mode
@@ -74,7 +77,7 @@ function update(day, gaps, input, chapter) {
   }
   const task = day[day.mode].find(t => t.id === input.id)
   if (!task || !['ready', 'paused'].includes(task.status)) throw new PlanError('Task unavailable.')
-  const displayed = guidance(day, chapter).find(t => t.id === task.id)
+  const displayed = guidance(day, chapter, summary).find(t => t.id === task.id)
   Object.assign(task, displayed)
   if (input.action === 'pause' && task.status === 'ready') task.status = 'paused'
   else if (input.action === 'resume' && task.status === 'paused') task.status = 'ready'
@@ -127,10 +130,14 @@ function planDay(db, date, input) {
     if (input?.date !== date || input.revision !== plan.revision) throw new PlanError('Plan changed. Refresh Today.')
     if (input.action === 'goal' && !plan.goal) plan.goal = required(input.goal)
     else if (!plan.goal) throw new PlanError('Set a goal first.')
-    else if (['mode', 'pause', 'resume', 'finish', 'defer'].includes(input.action)) {
-      update(plan, plan.gaps, input, selected(course))
+    else if (input.action === 'energy') {
+      if (!['tired', 'normal', 'fresh'].includes(input.energy)) throw new PlanError('Invalid energy level.')
+      plan.energy = input.energy
+    } else if (['mode', 'pause', 'resume', 'finish', 'defer'].includes(input.action)) {
+      update(plan, plan.gaps, input, selected(course), weekly(db, plan, course))
     } else {
-      if (input.action === 'tag') tagPractice(db, course, input, date)
+      if (input.action === 'load') chooseLoad(db, plan, course, input)
+      else if (input.action === 'tag') tagPractice(db, course, input, date)
       else changeChapter(course, input, date)
       saveCurriculum(db, course)
     }
@@ -140,9 +147,10 @@ function planDay(db, date, input) {
   if (input !== null || previous?.date !== date) {
     db.prepare('INSERT OR REPLACE INTO training_days VALUES (?, ?)').run(date, JSON.stringify(plan))
   }
-  const tasks = guidance(plan, selected(course))
+  const summary = weekly(db, plan, course)
+  const tasks = guidance(plan, selected(course), summary)
   const pending = tasks.filter(t => ['ready', 'paused'].includes(t.status))
-  return { ...chapterView(course), practice: pendingPractice(db, course), reviews: reviewQueue(course), date, revision: plan.revision, goal: plan.goal, mode: plan.mode, gaps: plan.gaps,
+  return { weekly: summary, ...chapterView(course), practice: pendingPractice(db, course), reviews: reviewQueue(course), date, revision: plan.revision, goal: plan.goal, mode: plan.mode, gaps: plan.gaps,
     tasks, next: pending.find(t => t.status === 'ready')?.id ?? pending[0]?.id,
     remaining: pending.reduce((sum, t) => sum + t.minutes, 0) }
 }

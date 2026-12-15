@@ -1,3 +1,4 @@
+import { weeklyPanel } from './weekly-view.mjs'
 import { chapterPanel, reviewPanel } from './chapter-view.mjs'
 import { activate as paths } from 'learning-path'
 
@@ -154,6 +155,11 @@ function mount(ctx, root, signal) {
       meter.setAttribute('aria-label', 'Completed tasks')
       body.append(meter, element('small', meter.value + ' of ' + meter.max + ' finished'))
     }
+    const open = body.dataset.weekly === 'true'
+    const weekly = weeklyPanel(plan, send, element, button)
+    weekly.open = open
+    weekly.ontoggle = () => { body.dataset.weekly = String(weekly.open) }
+    body.append(weekly)
     if (plan.reviews.length) body.append(reviewPanel(plan, send, element, button, form))
     body.append(chapterPanel(plan, send, element, button, form))
     let block
