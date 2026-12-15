@@ -49,6 +49,11 @@ assert.equal(today.goal, 'Add vectors')
 assert.equal(today.tasks[0].status, 'done')
 assert.equal(today.tasks[6].title, 'Sketch the vectors')
 assert.equal(today.remaining, 185)
+assert.equal(today.chapter.title, 'Vectors')
+const [recall, explanation] = today.chapter.judgments
+assert.equal(recall.outcome, 'Demonstrated')
+assert.equal(today.chapter.evidence[recall.index].answer, 'Add matching coordinates.')
+assert.equal(explanation.outcome, 'Untested')
 const send = body => fetch(endpoint + '/attempts', {
   method: 'POST', headers: { Authorization: 'Bearer ' + NEXUS_TOKEN }, body: JSON.stringify(body)
 })

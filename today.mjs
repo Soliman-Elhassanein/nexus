@@ -1,3 +1,4 @@
+import { chapterPanel } from './chapter-view.mjs'
 import { activate as paths } from 'learning-path'
 
 export function activate(ctx) {
@@ -54,11 +55,16 @@ function mount(ctx, root, signal) {
     const box = element('form')
     for (const [key, title, type = 'text', value = ''] of fields) {
       const wrapper = element('label', title)
-      const input = element('input')
-      input.type = type
+      const options = Array.isArray(type)
+      const input = element(options ? 'select' : 'input')
+      if (options) {
+        input.add(new Option('Choose…', ''))
+        for (const option of type) input.add(new Option(option, option))
+      }
+      if (!options) input.type = type === 'optional' ? 'text' : type
       input.name = key
-      input.required = type !== 'checkbox'
-      input.maxLength = 500
+      input.required = !['checkbox', 'optional'].includes(type)
+      if (!options) input.maxLength = 500
       if (type === 'checkbox') input.checked = !!value
       else input.value = value
       if (type === 'date') input.min = value
@@ -67,12 +73,12 @@ function mount(ctx, root, signal) {
     }
     const submit = element('button', label, 'nx-primary')
     box.append(submit)
-    if (task) box.append(button('Cancel', () => box.remove()))
+    if (task && !['placement', 'review'].includes(action)) box.append(button('Cancel', () => box.remove()))
     box.onsubmit = event => {
       event.preventDefault()
       const values = Object.fromEntries(new FormData(box))
       if (action === 'defer') values.blocking = box.elements.blocking.checked
-      send(action, { ...values, id: task?.id })
+      send(action, { ...values, id: task?.id, chapter: task?.chapter })
     }
     return box
   }
@@ -87,6 +93,10 @@ function mount(ctx, root, signal) {
     const status = !active || task.status === 'paused' ? task.status : next ? 'Up next' : ''
     info.append(element('small', [status, task.minutes + ' min', gap && 'Revisit', task.carried && 'Carried forward'].filter(Boolean).join(' · ')),
       element('strong', task.title), element('p', task.purpose))
+    const owner = plan.chapters.find(c => c.id === (gap?.chapterId ?? task.chapterId))
+    if (owner && owner.id !== plan.chapter?.id) {
+      info.append(button('Return to ' + owner.title, () => send('select', { chapter: owner.id })))
+    }
     if (gap) info.append(element('p', 'Resolution goal · ' + gap.proof))
     item.append(info)
     if (!active) return item
@@ -139,6 +149,7 @@ function mount(ctx, root, signal) {
       meter.setAttribute('aria-label', 'Completed tasks')
       body.append(meter, element('small', meter.value + ' of ' + meter.max + ' finished'))
     }
+    body.append(chapterPanel(plan, send, element, button, form))
     let block
     for (const task of plan.tasks) {
       if (block !== task.block) {

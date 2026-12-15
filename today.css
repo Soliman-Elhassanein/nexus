@@ -21,3 +21,11 @@
 .nx-day label { display:block; font-size:14px; margin-bottom:12px; }
 .nx-day input:not([type=checkbox]) { display:block; width:100%; margin-top:4px; }
 .nx-day input[type=checkbox], .nx-day form button + button { margin-left:10px; }
+.nx-day .nx-course { margin-top:16px; border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:10px; }
+.nx-day .nx-course h3 { margin:16px 0 8px; }
+.nx-day .nx-course details { margin:14px 0; }
+.nx-day .nx-course summary { cursor:pointer; font-size:14px; padding:5px 0; }
+.nx-day .nx-course select { max-width:100%; padding:7px; font:inherit; font-size:14px; border:1px solid color-mix(in srgb,currentColor 20%,transparent); border-radius:6px; background:var(--background,Canvas); color:inherit; }
+.nx-day .nx-course label select { display:block; width:100%; }
+.nx-day .nx-skills { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-top:14px; }
+.nx-day .nx-skills > div { padding:10px; background:color-mix(in srgb,currentColor 5%,transparent); border-radius:7px; }
