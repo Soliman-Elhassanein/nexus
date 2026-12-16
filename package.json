@@ -1,6 +1,12 @@
 {
   "name": "nexus-learning",
   "private": true,
+  "description": "Daily training, spaced review and workload planning for LearnHarness, built on Learning Paths.",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Soliman-Elhassanein/nexus.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.24"
