@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { training, PlanError } from '../planner.mjs'
+import { training, PlanError } from '../src/server/planner.mjs'
 
 function week(t) {
   const db = new DatabaseSync(':memory:')

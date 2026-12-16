@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { attempts } from '../adapter.cjs'
+import { attempts } from '../src/plugin/adapter.cjs'
 
 function tool(name, args, isError = false) {
   return [

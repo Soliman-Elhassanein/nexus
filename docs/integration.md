@@ -1,4 +1,4 @@
-# Phase 0 integration and architecture
+# LearnHarness integration and architecture
 
 Nexus runs as a local Node.js process with SQLite. Both the plugin and server use JavaScript. SQLite gives the server a durable unique key and atomic writes without another service. Tested on Node 22.24.0, where node:sqlite emits an experimental warning.
 
@@ -26,7 +26,7 @@ The plugin calls nexus.sync twice for the linked practice chat. The host exits a
 
 ## Server contract
 
-For a persistent run, set NEXUS_DB to a private SQLite file outside the checkout and NEXUS_TOKEN to a random secret. Run `node server.mjs`. The adapter needs the same token and optional NEXUS_PORT (default 47831). Only loopback connections are accepted. Send the token as a Bearer credential. Answers are stored locally in plaintext.
+For a persistent run, set NEXUS_DB to a private SQLite file outside the checkout and NEXUS_TOKEN to a random secret. Run `node src/server/server.mjs`. The adapter needs the same token and optional NEXUS_PORT (default 47831). Only loopback connections are accepted. Send the token as a Bearer credential. Answers are stored locally in plaintext.
 
 - POST /attempts accepts up to 64 KiB of JSON. The adapter sends pathId, nodeId, chatId, problemId, question, answers, outcome, rung and verdict. A hint rung records the reported level. It does not represent the full hint transcript.
 - Nexus derives concept IDs from the path and node and activity IDs from the chat and problem call. One concluded problem counts once across revisions. A new attempt returns 201, an identical retry returns 200 and conflicting evidence returns 409.

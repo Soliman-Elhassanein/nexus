@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 
 const [mode, source, target] = process.argv.slice(2)
 if (!['export', 'restore'].includes(mode) || !source || !target) {
-  throw Error('Usage: node backup.mjs export|restore source.sqlite new-file.sqlite')
+  throw Error('Usage: node scripts/backup.mjs export|restore source.sqlite new-file.sqlite')
 }
 if (existsSync(target)) throw Error('Choose a new destination. Existing files are never replaced.')
 process.umask(0o077)

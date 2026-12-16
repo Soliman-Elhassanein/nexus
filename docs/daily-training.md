@@ -16,7 +16,7 @@ On the next local calendar day, open or refresh Today. Due gaps get existing wor
 
 ## Run in an isolated profile
 
-Use the pinned checkouts, dependency installation and Learning Paths build in [Phase 0](PHASE-0.md). From the Nexus checkout, with `work` still set, run the following in Bash. This creates a fresh profile and enables the one locally built community plugin only in that profile.
+Use the pinned checkouts, dependency installation and Learning Paths build in [integration](integration.md). From the Nexus checkout, with `work` still set, run the following in Bash. This creates a fresh profile and enables the one locally built community plugin only in that profile.
 
 ```sh
 profile=$(mktemp -d)
@@ -24,10 +24,10 @@ export LH_DATA_DIR="$profile/data" LH_AUTH_FILE="$profile/auth.json"
 export NEXUS_DB="$profile/nexus.sqlite"
 export NEXUS_TOKEN=$(openssl rand -hex 32)
 mkdir -p "$LH_DATA_DIR/plugins/learning-path"
-node build-plugin.mjs "$work/lp" "$LH_DATA_DIR/plugins/learning-path/dist"
+node scripts/build-plugin.mjs "$work/lp" "$LH_DATA_DIR/plugins/learning-path/dist"
 echo '{"version":1,"enabled":{"learning-path":true},"communityEnabled":true}' > "$LH_DATA_DIR/plugins-state.json"
 (cd "$work/lh" && npm run plugins:setup)
-node server.mjs &
+node src/server/server.mjs &
 nexus_pid=$!
 (cd "$work/lh" && npm run dev)
 kill "$nexus_pid"

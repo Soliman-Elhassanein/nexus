@@ -30,8 +30,8 @@ The following commands back up the default Nexus database and verify a separate 
 
 ```bash
 profile="${NEXUS_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/nexus-learning}"
-node backup.mjs export "$profile/records.sqlite" "$HOME/nexus-backup.sqlite"
-node backup.mjs restore "$HOME/nexus-backup.sqlite" "$profile/restored.sqlite"
+node scripts/backup.mjs export "$profile/records.sqlite" "$HOME/nexus-backup.sqlite"
+node scripts/backup.mjs restore "$HOME/nexus-backup.sqlite" "$profile/restored.sqlite"
 NEXUS_DB="$profile/restored.sqlite" ./nexus
 ```
 
@@ -49,4 +49,4 @@ npm run test:browser
 
 Browser tests use a temporary profile, ports 38476 and 47834, and the same cache lock as the desktop launcher. They start the host twice to verify persistence. Stop the regular instance before running them.
 
-See [integration](PHASE-0.md), [training](PHASE-1.md), [chapters](PHASE-2.md), [retention](PHASE-3.md) and [workload](PHASE-4.md) for details. The launcher supersedes the manual setup instructions for routine use.
+See [integration](integration.md), [training](daily-training.md), [learning paths](learning-paths.md), [retention](retention.md) and [workload](weekly-review.md) for details. The launcher supersedes the manual setup instructions for routine use.

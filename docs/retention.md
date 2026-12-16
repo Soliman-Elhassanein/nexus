@@ -1,6 +1,6 @@
 # Concept reviews and backups
 
-Run `npm ci` in Nexus before starting the server or running the tests. Rebuild the combined plugin following [Phase 1](PHASE-1.md). Nexus schedules concept recall per node.
+Run `npm ci` in Nexus before starting the server or running the tests. Rebuild the combined plugin following [daily training](daily-training.md). Nexus schedules concept recall per node.
 
 In **Record evidence**, choose Recall and check the FSRS option for a concept retrieval. Alternatively, return to Today after a linked Learning Paths practice chat. Inspect the latest ten untagged attempts under Recent synced practice in Today. Confirm the chapter before tagging an attempt. The tagging day is the initial study date, so sync and tag on the day of practice. Leave facts in LearnHarness flashcards. Nexus never creates a flashcard or schedules an untagged attempt. It cannot detect identical content entered manually into both systems.
 
@@ -13,10 +13,10 @@ Assessment history retains answers, host verdicts and previous grades with reaso
 Use a private directory. These SQLite snapshots include all Nexus learner data in plaintext. They exclude external LearnHarness files, credentials and flashcards.
 
 ```sh
-node backup.mjs export "$NEXUS_DB" "$HOME/nexus-backup.sqlite"
-node backup.mjs restore "$HOME/nexus-backup.sqlite" "$HOME/nexus-restored.sqlite"
+node scripts/backup.mjs export "$NEXUS_DB" "$HOME/nexus-backup.sqlite"
+node scripts/backup.mjs restore "$HOME/nexus-backup.sqlite" "$HOME/nexus-restored.sqlite"
 ```
 
 Both commands require new destination paths. To use the restored copy, stop the old server, set NEXUS_DB to the restored path and restart with the same token and port. Use a trusted backup from the same Nexus version.
 
-Run `npm test` and the Phase 0 smoke test. The latter exports after practice, restores into a new file, starts a fresh server and compares the entire review queue along with the goal, task, open gap and answers.
+Run `npm test` and the [integration smoke test](integration.md#reproduce-the-headless-check). The latter exports after practice, restores into a new file, starts a fresh server and compares the entire review queue along with the goal, task, open gap and answers.
