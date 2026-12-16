@@ -1,16 +1,13 @@
 # Personalizing a learning path
 
-Use the [Today setup](PHASE-1.md) with the current plugin build. After setting a goal, choose **Add chapter** or start with **Try a chain rule example**.
+Use the [quick start](QUICKSTART.md) to create or select a Learning Paths curriculum. Learning Paths owns node order, prerequisites, source references and proposed bridges. Nexus uses the pair of path and node IDs to track training across renames and reordering.
 
-1. Give the chapter a prerequisite and a short task that checks it. Include a lesson or resource if you have one. Leaving it empty gives you a worked-example exercise for that prerequisite.
-2. Try the task without notes. Record your answer and whether you solved it independently. If you needed help or could not solve it, Today offers the review. Accept or dismiss it. An accepted review appears in the chapter and guides the next available work period. Retry the placement task and save what you can now do.
-3. Pick a pass for each chapter. Survey, acquisition, understanding, application and integration can be revisited in any order. Switching chapters changes the suggested work while preserving saved tasks and gaps.
-4. Use **Record evidence** to save a task, answer, help used and self-assessment for one skill. Each displayed result opens its entry in the assessment history. The latest entry for that skill determines the displayed judgment. A failed attempt stays in history after a later success.
+Choose Survey, Acquisition, Understanding, Application or Integration for each node. Switching nodes updates available work periods. Paused tasks and understanding gaps keep their original association. Due reviews use existing retrieval slots and gaps take priority over new work. The selected node stays selected until you change it or it becomes unavailable.
 
-The chapter list belongs to the single Nexus goal. Placement and judgments use learner reports. They do not automatically grade free text, import Learning Paths nodes or convert native practice verdicts into mastery. Finishing a review or resolving a gap does not assign a score to any skill.
+**New teaching** and **New practice** use the plugin's native launcher. Use **Open teaching** or **Open practice** to continue a linked session. Opening or refreshing Today reads the current path state and captures completed text attempts. A teaching session can update progression, artifact notes and unresolved errors through Learning Paths. Nexus does not grade the teaching conversation or infer independent mastery from consolidation.
 
-## Check the example
+Use **Record evidence** to save a task, answer, help used and assessment for one skill. Each judgment opens its entry in the history. The latest entry for that skill determines the displayed judgment. A failed attempt stays in history after a later success.
 
-Record successful recall of the chain rule. Defer its derivation in a morning work period and leave it nonblocking. Add a second chapter, select a different pass and continue working. Use the evening task to return to the chain rule. Report difficulty with function composition, accept the worked example and record the retry. Resolve the derivation with evidence. Reload Today and open the original recall entry. Explanation should remain untested until a separate assessment is recorded.
+For older standalone chapters, see [linking existing records](QUICKSTART.md#existing-records). Existing placement checks and prerequisite reviews remain accessible.
 
-Run `node --test tests/*.test.mjs` and the [integration smoke test](PHASE-0.md) to check this flow and persistence across a server restart.
+Run the [verification suite](QUICKSTART.md#verification) to exercise native session capture, node switching, migration, retention and restart.

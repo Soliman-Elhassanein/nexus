@@ -14,6 +14,9 @@ export function pendingPractice(db, course) {
   for (const row of db.prepare('SELECT id, evidence FROM attempts ORDER BY rowid DESC').iterate()) {
     if (tagged.has(row.id)) continue
     const entry = JSON.parse(row.evidence)
+    const node = selected(course).node
+    if (node && (entry.pathId !== node.pathId || entry.nodeId !== node.nodeId)) continue
+    if (!node && course.chapters.some(c => c.node?.pathId === entry.pathId && c.node.nodeId === entry.nodeId)) continue
     const outcome = practiceGrade(entry)
     if (outcome !== 'Deferred') pending.push({ activity: row.id, ...entry, grade: outcome })
     if (pending.length === 10) break

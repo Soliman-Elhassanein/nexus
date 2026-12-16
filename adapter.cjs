@@ -47,22 +47,60 @@ async function request(route, body) {
 
 exports.attempts = attempts
 exports.activate = function (ctx) {
-  let forChat
+  const handlers = new Map()
   const dispose = require('./backend.cjs').activate({
     ...ctx,
     handle(name, callback) {
-      if (name === 'sessions.forChat') forChat = callback
+      handlers.set(name, callback)
       return ctx.handle(name, callback)
     }
   })
   ctx.cleanup(ctx.handle('nexus.sync', async ({ chatId }) => {
-    const { link } = await forChat({ chatId })
+    const { link } = await handlers.get('sessions.forChat')({ chatId })
     const results = []
     for (const attempt of attempts(ctx.learning.getSession(chatId), link)) {
       results.push(await request('/attempts', attempt))
     }
     return results
   }))
-  ctx.cleanup(ctx.handle('nexus.today', input => request('/today', input?.action ? input : undefined)))
+  const synced = new Map()
+  // Pull a fresh snapshot when Today opens. The native store owns the curriculum.
+  ctx.cleanup(ctx.handle('nexus.today', async input => {
+    if (input?.action) return request('/today', input)
+    const { paths } = await handlers.get('paths.list')()
+    const nodes = []
+    let skipped = 0
+    for (const { id } of paths) {
+      const { path } = await handlers.get('paths.get')({ id })
+      for (const module of path.modules) {
+        for (const node of module.nodes) {
+          const sessions = {}
+          for (const { chatId, kind } of node.childSessions) {
+            try {
+              const session = ctx.learning.getSession(chatId)
+              if (!session) continue
+              sessions[kind] = chatId
+              if (kind !== 'practice') continue
+              const link = { pathId: id, nodeId: node.id, kind }
+              for (const attempt of attempts(session, link)) {
+                const key = JSON.stringify([chatId, attempt.problemId])
+                const fingerprint = require('node:crypto').createHash('sha256').update(JSON.stringify(attempt)).digest('hex')
+                if (synced.get(key) === fingerprint) continue
+                await request('/attempts', attempt)
+                synced.set(key, fingerprint)
+              }
+            } catch {
+              skipped++
+            }
+          }
+          nodes.push({ pathId: id, nodeId: node.id, path: path.title, module: module.title,
+            title: node.title, goal: node.goal, progression: node.progression, sessions,
+            artifact: node.artifactNote, errors: node.errors.filter(e => !e.resolved).map(e => e.summary) })
+        }
+      }
+    }
+    const plan = await request('/today', { action: 'syncPaths', nodes })
+    return { ...plan, skipped }
+  }))
   return dispose
 }

@@ -10,11 +10,17 @@ The launcher uses LearnHarness development mode on loopback. Use a trusted perso
 
 ## First training day
 
-1. Set one goal in Today. Add a chapter or try the chain rule example. Attempt the placement question and choose whether to review a prerequisite.
-2. Choose a full day, five-minute minimum or recovery day. Finish or pause tasks manually. Defer a difficult question with the next step and what would count as resolving it.
-3. For AI lessons, configure a provider and choose models in LearnHarness Settings. The planner works without a provider. Model use may consume quota. Open Learning Paths to create a path and launch a linked practice chat. Nexus chapters are separate from host nodes.
-4. Record evidence in Today or use **Sync practice to Nexus** in a linked practice chat. Tag only concept retrieval for the appropriate chapter. Fact cards stay in LearnHarness. Inspect results and corrections in Assessment history.
-5. Use the weekly review to record energy, inspect the evidence and choose or override the proposed workload.
+1. Open **Learning Paths** in the Nexus profile. Choose an existing path or ask its Architect to create one. Configure a provider and models in LearnHarness Settings for AI sessions. Model use may consume quota.
+2. Open **Nexus Today**. It starts with an in-progress node when available. Use **Current node** to change the focus and choose a learning pass. Today remembers that choice. You can work across paths without creating a second curriculum.
+3. Choose a full day, five-minute minimum or recovery day. Use the session buttons on a task to start or resume teaching and practice. Finish time slots manually. Defer a difficult question with the next step and what would count as resolving it.
+4. Return to Today or select **Refresh** to sync node progress, artifact notes, open errors and submitted text practice with verdicts. Under **Recent synced practice**, tag only concept recall for spaced review. Fact cards stay in LearnHarness. You can also record evidence manually.
+5. Answer due reviews in the retrieval slots. Use the weekly review to record energy, inspect the evidence and choose or override the proposed workload.
+
+### Existing records
+
+Older chapters appear under **Legacy** in the node selector. Back up first. Choose a legacy chapter, select an unused destination node, then choose **Link history** and confirm. Check the path and module carefully. Linking preserves the chapter's pass, placement history, evidence, review schedule and gaps. It cannot be undone in the interface. A destination must still be on Survey and have no Nexus assessments or previous migration. Keep both records separate if the node already has history.
+
+Removing a path archives its Nexus records. They remain available for reviews and inspection. Restoring the same path and node IDs reconnects them. The launcher only sees paths in its own LearnHarness profile.
 
 ## Files and recovery
 

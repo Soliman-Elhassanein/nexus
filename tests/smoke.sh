@@ -48,7 +48,7 @@ assert.equal(progress.next.basedOn, activity)
 assert.match(progress.next.task, /Explain/)
 const endpoint = 'http://127.0.0.1:' + NEXUS_PORT
 const today = await (await fetch(endpoint + '/today', { headers: { Authorization: 'Bearer ' + NEXUS_TOKEN } })).json()
-assert.equal(today.goal, 'Add vectors')
+assert.equal(today.goal, 'Linear algebra from canon')
 assert.equal(today.tasks[0].status, 'done')
 assert.equal(today.tasks[6].title, 'Sketch the vectors')
 assert.equal(today.remaining, 185)

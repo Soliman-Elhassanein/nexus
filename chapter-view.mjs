@@ -1,6 +1,6 @@
 import { passes, skills, outcomes } from './stages.mjs'
 
-export function chapterPanel(plan, send, element, button, form) {
+export function chapterPanel(plan, send, element, button, form, launch) {
   const panel = element('section', null, 'nx-course')
   const chapter = plan.chapter
   const controls = element('div', null, 'nx-controls')
@@ -11,33 +11,46 @@ export function chapterPanel(plan, send, element, button, form) {
     editor.replaceChildren(box)
     box.querySelector('input,select')?.focus()
   }
+  function label(item) {
+    return (item.node ? item.node.path + ' / ' + item.node.module : item.archived ? 'Archived' : 'Legacy') + ' / ' + item.title
+  }
   if (chapter) {
     const choose = element('select')
-    choose.setAttribute('aria-label', 'Current chapter')
+    choose.setAttribute('aria-label', 'Current node')
     for (const item of plan.chapters) {
-      choose.add(new Option(item.title + ' · ' + item.pass, item.id, false, item.id === chapter.id))
+      choose.add(new Option(label(item) + ' · ' + item.pass, item.id, false, item.id === chapter.id))
     }
     choose.onchange = () => send('select', { chapter: choose.value })
     controls.append(choose)
   }
-  function addChapter(example = {}) {
-    const box = form('chapter', [
-      ['title', 'Chapter title'], ['prerequisite', 'Prerequisite to check'],
-      ['prompt', 'Short placement task to try without notes'],
-      ['resource', 'Intermediate resource or lesson (optional)', 'optional']
-    ], 'Save chapter', {})
-    for (const [key, value] of Object.entries(example)) box.elements[key].value = value
-    edit(box)
+  if (chapter?.node && !chapter.archived) {
+    const node = chapter.node
+    panel.append(element('small', 'Learning Paths · ' + node.progression.replace('_', ' ')), element('p', node.goal))
+    if (node.artifact) panel.append(element('p', 'Artifact · ' + node.artifact))
+    for (const error of node.errors) panel.append(element('p', 'Watch for · ' + error))
+    const sessions = element('div', null, 'nx-controls')
+    for (const kind of ['teaching', 'practice']) {
+      if (node.sessions[kind]) sessions.append(button('Open ' + kind, () => launch(node, kind, true)))
+      sessions.append(button('New ' + kind, () => launch(node, kind)))
+    }
+    panel.append(sessions)
+  } else if (chapter?.archived) {
+    panel.append(element('p', 'This node is no longer available. Its evidence and reviews are preserved.'))
+  } else if (chapter) {
+    const targets = plan.chapters.filter(c => c.unused)
+    const choose = element('select')
+    choose.setAttribute('aria-label', 'Link existing history to node')
+    choose.add(new Option('Choose an unused node…', ''))
+    for (const item of targets) choose.add(new Option(label(item), item.id))
+    if (targets.length) controls.append(choose, button('Link history', () => {
+      if (choose.value && window.confirm('Move this history to ' + choose.selectedOptions[0].text + '?')) {
+        action('link', { target: choose.value })
+      }
+    }))
   }
-  controls.append(button('Add chapter', () => addChapter()))
-  if (!chapter) controls.append(button('Try a chain rule example', () => addChapter({
-    title: 'Chain rule', prerequisite: 'Function composition',
-    prompt: 'If f(t) = t² and g(x) = 3x + 1, write f(g(x)). Which operation happens first?',
-    resource: 'Composition means feeding one output into the next function. For f(t) = t² and g(x) = x + 2, first form x + 2, then square it to get (x + 2)². Now retry with 3x + 1.'
-  })))
   panel.append(editor)
   if (!chapter) {
-    panel.append(element('p', 'Add a chapter to check prerequisites and track what you can do.'))
+    panel.append(element('p', 'Create a path in Learning Paths to start training.'))
     return panel
   }
   const fields = { chapter: chapter.id }
@@ -49,28 +62,30 @@ export function chapterPanel(plan, send, element, button, form) {
     passBar.append(option)
   }
   panel.append(element('h3', 'Learning pass'), passBar, element('p', passes[chapter.pass]))
-  const placement = element('details')
-  placement.open = !check || ['suggested', 'accepted'].includes(check.status)
-  placement.append(element('summary', 'Placement · ' + chapter.prerequisite + (check ? ' · ' + check.status : '')))
-  placement.append(element('strong', chapter.prompt))
-  if (check) placement.append(element('p', check.result + ' · ' + check.answer))
-  if (check?.status === 'suggested' || check?.status === 'accepted') {
-    placement.append(element('p', 'Review ' + chapter.prerequisite + ' before returning to ' + chapter.title + '.'),
-      element('strong', chapter.resource))
-    if (check.status === 'suggested') {
-      placement.append(button('Accept review', () => action('decide', { decision: 'accepted' }), true),
-        button('Dismiss', () => action('decide', { decision: 'dismissed' })))
+  if (chapter.prompt) {
+    const placement = element('details')
+    placement.open = !check || ['suggested', 'accepted'].includes(check.status)
+    placement.append(element('summary', 'Placement · ' + chapter.prerequisite + (check ? ' · ' + check.status : '')))
+    placement.append(element('strong', chapter.prompt))
+    if (check) placement.append(element('p', check.result + ' · ' + check.answer))
+    if (check?.status === 'suggested' || check?.status === 'accepted') {
+      placement.append(element('p', 'Review ' + chapter.prerequisite + ' before returning to ' + chapter.title + '.'),
+        element('strong', chapter.resource))
+      if (check.status === 'suggested') {
+        placement.append(button('Accept review', () => action('decide', { decision: 'accepted' }), true),
+          button('Dismiss', () => action('decide', { decision: 'dismissed' })))
+      } else {
+        placement.append(form('review', [['evidence', 'Retry the placement task. What can you do now?']],
+          'Complete review', fields))
+      }
     } else {
-      placement.append(form('review', [['evidence', 'Retry the placement task. What can you do now?']],
-        'Complete review', fields))
+      if (check?.evidence) placement.append(element('p', 'Review evidence · ' + check.evidence))
+      placement.append(form('placement', [['answer', 'Your answer or where you got stuck'],
+        ['result', 'How did you solve it?', ['Independent', 'Needed help', 'Could not solve']]],
+      'Check placement', fields))
     }
-  } else {
-    if (check?.evidence) placement.append(element('p', 'Review evidence · ' + check.evidence))
-    placement.append(form('placement', [['answer', 'Your answer or where you got stuck'],
-      ['result', 'How did you solve it?', ['Independent', 'Needed help', 'Could not solve']]],
-    'Check placement', fields))
+    panel.append(placement)
   }
-  panel.append(placement)
   const head = element('div', null, 'nx-controls')
   head.append(button('Record evidence', () => edit(form('assess', [
     ['skill', 'Skill', skills], ['task', 'Question or task'], ['answer', 'Your answer and any help used'],
@@ -132,6 +147,7 @@ export function reviewPanel(plan, send, element, button, form) {
   for (const review of plan.reviews) {
     const item = element('section')
     const chapter = review.chapter
+    item.dataset.review = chapter
     item.append(element('strong', review.title), element('small', 'Next · ' + review.available +
       ' · Stability ' + review.stability.toFixed(1) + ' days'))
     if (review.available <= plan.date) {

@@ -114,7 +114,10 @@ export function changeChapter(course, input, date) {
 // Each displayed judgment points to a specific saved attempt, never to a pass or a deferral.
 export function chapterView(course) {
   const chapter = selected(course)
-  const chapters = course.chapters.map(({ id, title, pass }) => ({ id, title, pass }))
+  const chapters = course.chapters.map(({ id, title, pass, node, archived, evidence, legacyTitle }) => ({
+    id, title, pass, archived, node: node && !archived ? node : undefined,
+    unused: !!node && !archived && !legacyTitle && !evidence.length && pass === 'Survey'
+  }))
   if (!chapter) return { chapters }
   const judgments = skills.map(skill => {
     const index = chapter.evidence.findLastIndex(e => e.skill === skill)

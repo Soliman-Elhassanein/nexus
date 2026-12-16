@@ -14,7 +14,7 @@ fs.copyFileSync(path.join(lp, 'LICENSE'), path.join(output, 'LICENSE'))
 fs.copyFileSync(new URL('adapter.cjs', import.meta.url), path.join(output, 'adapter.cjs'))
 await build({
   entryPoints: [path.join(import.meta.dirname, 'today.mjs')],
-  alias: { 'learning-path': path.join(lp, 'src/main.ts') },
+  alias: { 'native-launcher': path.join(lp, 'src/session-launcher.ts'), 'learning-path': path.join(lp, 'src/main.ts') },
   bundle: true, format: 'esm', platform: 'browser', outfile: path.join(output, 'main.js')
 })
 fs.appendFileSync(path.join(output, 'styles.css'), fs.readFileSync(new URL('today.css', import.meta.url)))

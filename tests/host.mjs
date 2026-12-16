@@ -13,6 +13,7 @@ const { LP, LH_DATA_DIR } = process.env
 const plugin = LH_DATA_DIR + '/plugins/learning-path'
 const { makePath } = await import(LP + '/tests/fixtures.ts')
 const path = makePath()
+path.modules[0].nodes[0].title = 'Vectors'
 fs.mkdirSync(plugin + '/data/paths', { recursive: true })
 fs.writeFileSync(plugin + '/data/paths/' + path.id + '.json', JSON.stringify({ schemaVersion: 1, revision: 1, path }))
 
@@ -61,7 +62,9 @@ try {
   await host.setCommunityEnabled(true)
   await host.setEnabled('learning-path', true)
   const initial = await call('nexus.today', {})
-  const goal = await call('nexus.today', { action: 'goal', date: initial.date, revision: initial.revision, goal: 'Add vectors' })
+  assert.equal(initial.goal, path.title)
+  const target = initial.chapters.find(c => c.node.nodeId === 'n-holistic')
+  const goal = await call('nexus.today', { action: 'select', date: initial.date, revision: initial.revision, chapter: target.id })
   assert.equal(goal.remaining, 240)
   const finished = await call('nexus.today', { action: 'finish', date: goal.date, revision: goal.revision, id: goal.next })
   const deferred = await call('nexus.today', {
@@ -70,10 +73,8 @@ try {
     proof: 'Explain both axes', blocking: false, revisit: finished.date
   })
   assert.equal(deferred.tasks[6].title, 'Sketch the vectors')
-  const chapter = await call('nexus.today', {
-    action: 'chapter', date: deferred.date, revision: deferred.revision, title: 'Vectors',
-    prerequisite: 'Signed addition', prompt: 'What is -2 + 4?'
-  })
+  const chapter = deferred
+  assert.equal(chapter.gaps[0].chapterId, target.id)
   await call('nexus.today', {
     action: 'assess', date: chapter.date, revision: chapter.revision, chapter: chapter.chapter.id,
     skill: 'Recall', outcome: 'Demonstrated', task: 'State the rule', answer: 'Add matching coordinates.'
@@ -89,11 +90,23 @@ try {
     tool('conclude', { outcome: 'solved', verdict: 'Both coordinates correct.', rung: null, missClass: null, retest: false }),
     () => fauxAssistantMessage('Correct.')
   ], [{ type: 'thinking', problemCallId: 'call-problem', text: '(4,6)' }])
+  await call('paths.updateNode', { pathId: path.id, nodeId: 'n-holistic', progression: 'in_progress' })
+  const synced = await call('nexus.today', {})
+  assert.equal(synced.chapter.node.progression, 'in_progress')
+  assert.equal(synced.chapter.node.sessions.teaching, lesson)
+  assert.equal(synced.chapter.node.sessions.practice, chatId)
+  assert.equal(synced.practice.length, 1)
   const first = await call('nexus.sync', { chatId })
   assert.equal(first.length, 1)
-  assert.equal(first[0].duplicate, false)
+  assert.equal(first[0].duplicate, true)
   assert.deepEqual(await call('nexus.sync', { chatId }), [{ ...first[0], duplicate: true }])
-  const inbox = await call('nexus.today', {})
+  const other = await call('nexus.today', { action: 'select', date: synced.date,
+    revision: synced.revision, chapter: synced.chapters[1].id })
+  assert.deepEqual(other.practice, [])
+  await assert.rejects(call('nexus.today', { action: 'tag', activity: first[0].activity,
+    chapter: other.chapter.id, revision: other.revision, date: other.date }))
+  const inbox = await call('nexus.today', { action: 'select', date: other.date,
+    revision: other.revision, chapter: target.id })
   assert.equal(inbox.practice[0].activity, first[0].activity)
   const tagged = await call('nexus.today', { action: 'tag', activity: first[0].activity,
     chapter: inbox.chapter.id, revision: inbox.revision, date: inbox.date })
