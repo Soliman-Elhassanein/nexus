@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Linux development launcher. Never modify the user's ordinary LearnHarness profile.
+# Linux launcher. Runs Nexus in a dedicated profile. Only --install and --uninstall
+# touch the regular LearnHarness profile.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
 case ${1:-} in
-  ''|--web|--setup) ;;
-  *) echo "Usage: ./nexus [--web|--setup]" >&2; exit 2 ;;
+  ''|--web|--setup|--install) ;;
+  --uninstall) exec bash scripts/native.sh uninstall ;;
+  *) echo "Usage: ./nexus [--web|--setup|--install|--uninstall]" >&2; exit 2 ;;
 esac
 if [[ -x "$HOME/.local/share/mise/installs/node/22.24.0/bin/node" ]]; then
   export PATH="$HOME/.local/share/mise/installs/node/22.24.0/bin:$PATH"
@@ -37,10 +39,11 @@ prepare_checkout() {
 
 if [[ ! -f node_modules/ts-fsrs/package.json ]]; then npm ci --ignore-scripts; fi
 prepare_checkout "$paths" kerr-mwv/learning-path-plugin "$paths_commit"
-prepare_checkout "$host" amosblomqvist/learnharness "$host_commit"
 if [[ ! -f "$paths/dist/manifest.json" ]]; then
   (cd "$paths"; npm ci; npm run build)
 fi
+if [[ ${1:-} == --install ]]; then exec bash scripts/native.sh install "$paths"; fi
+prepare_checkout "$host" amosblomqvist/learnharness "$host_commit"
 if [[ ! -f "$host/.nexus-ready" || ! -x "$host/node_modules/electron/dist/electron" ]]; then
   (cd "$host"; npm ci; node node_modules/electron/install.js; npm run plugins:setup; npm run plugins:build-core; npm run plugins:build-authoring)
   touch "$host/.nexus-ready"

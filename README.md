@@ -12,6 +12,8 @@ On Linux, run the launcher from the repository root.
 
 The first launch downloads and builds LearnHarness and Learning Paths in a dedicated profile. Open **Learning Paths** to create a path, then select **Nexus Today**. Use `./nexus --web` to run in a browser.
 
+To use Nexus inside the LearnHarness app you already have, run `./nexus --install` and restart LearnHarness. `./nexus --uninstall` removes it and keeps your records.
+
 See the [quick start](docs/quickstart.md) for prerequisites, profile locations and migration instructions.
 
 ## Guides
@@ -29,7 +31,7 @@ See the [quick start](docs/quickstart.md) for prerequisites, profile locations a
 | [src/plugin](src/plugin) | Today interface, styles and LearnHarness adapter |
 | [src/server](src/server) | Local HTTP server, SQLite records, planner and scheduling logic |
 | [src/shared](src/shared) | Learning passes, skills and assessment outcomes used by both sides |
-| [scripts](scripts) | Plugin build and database backup tools |
+| [scripts](scripts) | Plugin build, native install and database backup tools |
 | [tests](tests) | Unit tests, LearnHarness integration and headless browser checks |
 | [docs](docs) | User guides and technical notes |
 
