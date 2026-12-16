@@ -70,6 +70,14 @@ try {
     proof: 'Explain both axes', blocking: false, revisit: finished.date
   })
   assert.equal(deferred.tasks[6].title, 'Sketch the vectors')
+  const chapter = await call('nexus.today', {
+    action: 'chapter', date: deferred.date, revision: deferred.revision, title: 'Vectors',
+    prerequisite: 'Signed addition', prompt: 'What is -2 + 4?'
+  })
+  await call('nexus.today', {
+    action: 'assess', date: chapter.date, revision: chapter.revision, chapter: chapter.chapter.id,
+    skill: 'Recall', outcome: 'Demonstrated', task: 'State the rule', answer: 'Add matching coordinates.'
+  })
   const manual = chatStore.createChat('Manual fallback', 'practice')
   await assert.rejects(call('nexus.sync', { chatId: manual.id }))
   await launcher.attach({ pathId: path.id, nodeId: 'n-holistic', chatId: manual.id, kind: 'practice' })
@@ -85,7 +93,13 @@ try {
   assert.equal(first.length, 1)
   assert.equal(first[0].duplicate, false)
   assert.deepEqual(await call('nexus.sync', { chatId }), [{ ...first[0], duplicate: true }])
-  fs.writeFileSync(LH_DATA_DIR + '/receipt.json', JSON.stringify(first[0]))
+  const inbox = await call('nexus.today', {})
+  assert.equal(inbox.practice[0].activity, first[0].activity)
+  const tagged = await call('nexus.today', { action: 'tag', activity: first[0].activity,
+    chapter: inbox.chapter.id, revision: inbox.revision, date: inbox.date })
+  assert.equal(tagged.practice.length, 0)
+  assert.equal(tagged.reviews.length, 1)
+  fs.writeFileSync(LH_DATA_DIR + '/receipt.json', JSON.stringify({ ...first[0], reviews: tagged.reviews }))
 } finally {
   await host.dispose()
 }

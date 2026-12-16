@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Linux development launcher. Never modify the user's ordinary LearnHarness profile.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+case ${1:-} in
+  ''|--web|--setup) ;;
+  *) echo "Usage: ./nexus [--web|--setup]" >&2; exit 2 ;;
+esac
+if [[ -x "$HOME/.local/share/mise/installs/node/22.24.0/bin/node" ]]; then
+  export PATH="$HOME/.local/share/mise/installs/node/22.24.0/bin:$PATH"
+fi
+profile=${NEXUS_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/nexus-learning}
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/nexus-learning
+mkdir -p "$profile" "$cache"
+profile=$(realpath "$profile")
+cache=$(realpath "$cache")
+exec 9>"$cache/launcher.lock"
+flock -n 9 || { echo "Nexus is already running." >&2; exit 1; }
+host_commit=cbc191211457e289de8877a64e91919779aa601c
+paths_commit=7677420d9df19f91d292a5b90d2515bbde4339eb
+host="$cache/host-$host_commit"
+paths="$cache/paths-$paths_commit"
+export NEXT_TELEMETRY_DISABLED=1 npm_config_audit=false npm_config_fund=false
+
+prepare_checkout() {
+  local dir=$1 repo=$2 commit=$3
+  if [[ ! -d "$dir/.git" ]]; then
+    git init -q "$dir"
+  fi
+  if ! git -C "$dir" rev-parse --verify HEAD >/dev/null 2>&1; then
+    git -C "$dir" fetch -q --depth=1 "https://github.com/$repo.git" "$commit"
+    git -C "$dir" checkout -q --detach "$commit"
+  fi
+  [[ $(git -C "$dir" rev-parse HEAD) == "$commit" ]] || { echo "Unexpected checkout in $dir" >&2; exit 1; }
+}
+
+if [[ ! -f node_modules/ts-fsrs/package.json ]]; then npm ci --ignore-scripts; fi
+prepare_checkout "$paths" kerr-mwv/learning-path-plugin "$paths_commit"
+prepare_checkout "$host" amosblomqvist/learnharness "$host_commit"
+if [[ ! -f "$paths/dist/manifest.json" ]]; then
+  (cd "$paths"; npm ci; npm run build)
+fi
+if [[ ! -f "$host/.nexus-ready" || ! -x "$host/node_modules/electron/dist/electron" ]]; then
+  (cd "$host"; npm ci; node node_modules/electron/install.js; npm run plugins:setup; npm run plugins:build-core; npm run plugins:build-authoring)
+  touch "$host/.nexus-ready"
+fi
+if [[ ${1:-} == --setup ]]; then echo 'Nexus dependencies ready.'; exit 0; fi
+
+export LH_DATA_DIR="$profile/data" LH_AUTH_FILE="$profile/auth.json"
+plugin="$LH_DATA_DIR/plugins/learning-path"
+mkdir -p "$plugin"
+stage=$(mktemp -d "$plugin/.build-XXXXXXXX")
+cleanup() {
+  trap - EXIT INT TERM
+  for pid in "${desktop_pid:-}" "${host_pid:-}" "${server_pid:-}"; do
+    if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  done
+  rm -rf "$stage"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+node build-plugin.mjs "$paths" "$stage/dist"
+if [[ -e "$plugin/dist" ]]; then
+  [[ -f "$plugin/dist/.nexus-build" ]] || { echo 'Existing unmanaged plugin found. Choose a new NEXUS_HOME.' >&2; exit 1; }
+  mv "$plugin/dist" "$stage/previous"
+fi
+touch "$stage/dist/.nexus-build"
+mv "$stage/dist" "$plugin/dist"
+if [[ ! -e "$LH_DATA_DIR/plugins-state.json" ]]; then
+  echo '{"version":1,"enabled":{"learning-path":true},"communityEnabled":true}' >"$LH_DATA_DIR/plugins-state.json"
+fi
+export NEXUS_DB="${NEXUS_DB:-$profile/records.sqlite}"
+NEXUS_TOKEN=$(openssl rand -hex 32)
+export NEXUS_TOKEN
+export NEXUS_PORT=${NEXUS_PORT:-47831}
+port=${NEXUS_WEB_PORT:-38475}
+url="http://127.0.0.1:$port"
+node server.mjs >"$profile/server.log" 2>&1 &
+server_pid=$!
+wait_for_server() {
+  local pid=$1 log=$2 address=$3
+  for i in {1..300}; do
+    if ! kill -0 "$pid" 2>/dev/null; then tail -20 "$log" >&2; return 1; fi
+    if grep -qE 'Nexus listening|Ready in' "$log" && curl --silent --max-time 5 "$address" >/dev/null; then return; fi
+    sleep .2
+  done
+  tail -20 "$log" >&2
+  return 1
+}
+wait_for_server "$server_pid" "$profile/server.log" "http://127.0.0.1:$NEXUS_PORT/today"
+cd "$host"
+node_modules/.bin/next dev -H 127.0.0.1 -p "$port" >"$profile/host.log" 2>&1 &
+host_pid=$!
+wait_for_server "$host_pid" "$profile/host.log" "$url/api/settings"
+echo "Nexus Today is available at $url in profile $profile"
+if [[ ${1:-} == --web ]]; then
+  wait -n "$host_pid" "$server_pid"
+else
+  XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$cache/electron" LH_DEV_URL="$url" \
+    node_modules/electron/dist/electron . &
+  desktop_pid=$!
+  wait -n "$desktop_pid" "$host_pid" "$server_pid"
+fi

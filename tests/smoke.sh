@@ -30,12 +30,15 @@ export NEXUS_PORT=$(awk '/listening/{print $NF}' "$profile/log")
 NODE_ENV=test timeout 45 node_modules/.bin/tsx "$script"
 kill "$pid"
 wait "$pid" || true
+node "$NEXUS/backup.mjs" export "$NEXUS_DB" "$profile/backup.sqlite"
+export NEXUS_DB="$profile/restored.sqlite"
+node "$NEXUS/backup.mjs" restore "$profile/backup.sqlite" "$NEXUS_DB"
 start
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const { LH_DATA_DIR, NEXUS_PORT, NEXUS_TOKEN } = process.env
-const { concept, activity } = JSON.parse(fs.readFileSync(LH_DATA_DIR + '/receipt.json'))
+const { concept, activity, reviews } = JSON.parse(fs.readFileSync(LH_DATA_DIR + '/receipt.json'))
 const response = await fetch('http://127.0.0.1:' + NEXUS_PORT + '/progress/' + concept,
   { headers: { Authorization: 'Bearer ' + NEXUS_TOKEN } })
 const progress = await response.json()
@@ -49,6 +52,14 @@ assert.equal(today.goal, 'Add vectors')
 assert.equal(today.tasks[0].status, 'done')
 assert.equal(today.tasks[6].title, 'Sketch the vectors')
 assert.equal(today.remaining, 185)
+assert.equal(today.chapter.title, 'Vectors')
+const [recall, explanation] = today.chapter.judgments
+assert.equal(recall.outcome, 'Demonstrated')
+assert.equal(today.chapter.evidence[0].answer, 'Add matching coordinates.')
+assert.equal(today.chapter.evidence[recall.index].activity, activity)
+assert.deepEqual(today.reviews, reviews)
+assert.equal(today.gaps[0].action, 'Sketch the vectors')
+assert.equal(explanation.outcome, 'Untested')
 const send = body => fetch(endpoint + '/attempts', {
   method: 'POST', headers: { Authorization: 'Bearer ' + NEXUS_TOKEN }, body: JSON.stringify(body)
 })
