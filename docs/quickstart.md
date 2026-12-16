@@ -6,7 +6,20 @@ From the combined project checkout on Linux, run `./nexus` and choose **Nexus To
 - `./nexus --web` serves the same plugin in a browser at [localhost](http://127.0.0.1:38475). Stop it with Ctrl+C.
 - `./nexus` opens the Electron development shell and stops the local services when it exits.
 
-The launcher uses LearnHarness development mode on loopback. Use a trusted personal workstation. It enables community plugins inside a dedicated profile and installs the combined Learning Paths and Nexus plugin there. It never installs into a regular LearnHarness profile. Keep the terminal open during a session.
+The launcher uses LearnHarness development mode on loopback. Use a trusted personal workstation. It enables community plugins inside a dedicated profile and installs the combined Learning Paths and Nexus plugin there. It only touches your regular LearnHarness profile through `--install`, described below. Keep the terminal open during a session.
+
+## Install into your regular LearnHarness
+
+`./nexus --install` adds Learning Paths and Nexus Today to the LearnHarness desktop app you already use. Your chats, other plugins and AI settings stay as they are.
+
+- The plugin goes into `~/.config/LearnHarness/data/plugins/learning-path` and is enabled in `plugins-state.json`. A copy of the original state file is saved once as `plugins-state.json.nexus-backup`.
+- The Nexus server runs as the systemd user service `nexus-learning`, starting at login on port 47832. It runs from a copy in `~/.local/share/nexus-learning/native/app`, so switching branches in this repository does not change it. Run `./nexus --install` again to update it.
+- Records live in `~/.local/share/nexus-learning/native/records.sqlite`, separate from the launcher profile.
+- The plugin reads the server port and token from `nexus.json` in its data folder.
+
+Restart LearnHarness after installing. The installer refuses to replace a Learning Paths plugin it did not install.
+
+`./nexus --uninstall` stops the service and removes the plugin build. It keeps your records and your Learning Paths curricula.
 
 ## First training day
 

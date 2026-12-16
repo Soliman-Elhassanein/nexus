@@ -32,12 +32,24 @@ function attempts(session, link) {
   return results
 }
 
-async function request(route, body) {
+// The dev launcher passes the server address in the environment. A native
+// install writes it to nexus.json in the plugin's data directory instead.
+let dataDirectory
+function server(dir = dataDirectory) {
   const { NEXUS_TOKEN, NEXUS_PORT = '47831' } = process.env
-  if (!NEXUS_TOKEN) throw Error('Set NEXUS_TOKEN')
-  const response = await fetch('http://127.0.0.1:' + Number(NEXUS_PORT) + route, {
+  if (NEXUS_TOKEN) return { token: NEXUS_TOKEN, port: NEXUS_PORT }
+  try {
+    return JSON.parse(require('node:fs').readFileSync(require('node:path').join(dir, 'nexus.json'), 'utf8'))
+  } catch {
+    throw Error('Nexus is not configured. Run ./nexus --install')
+  }
+}
+
+async function request(route, body) {
+  const { token, port } = server()
+  const response = await fetch('http://127.0.0.1:' + Number(port) + route, {
     method: body ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(5000),
-    headers: { Authorization: 'Bearer ' + NEXUS_TOKEN, 'Content-Type': 'application/json' },
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined
   })
   const data = await response.json()
@@ -46,7 +58,9 @@ async function request(route, body) {
 }
 
 exports.attempts = attempts
+exports.server = server
 exports.activate = function (ctx) {
+  dataDirectory = ctx.dataDirectory
   const handlers = new Map()
   const dispose = require('./backend.cjs').activate({
     ...ctx,
