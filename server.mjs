@@ -65,7 +65,7 @@ createServer(async (req, res) => {
     let size = 0
     for await (const chunk of req) {
       size += chunk.length
-      if (size > 65536) return reply(413, { error: 'Request too large' })
+      if (size > (req.url === '/today' ? 8388608 : 65536)) return reply(413, { error: 'Request too large' })
       chunks.push(chunk)
     }
     const body = JSON.parse(Buffer.concat(chunks).toString())

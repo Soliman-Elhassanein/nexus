@@ -32,7 +32,7 @@ For a persistent run, set NEXUS_DB to a private SQLite file outside the checkout
 - Nexus derives concept IDs from the path and node and activity IDs from the chat and problem call. One concluded problem counts once across revisions. A new attempt returns 201, an identical retry returns 200 and conflicting evidence returns 409.
 - GET /progress/{concept} returns the evidence and a next task based on the most recently inserted attempt. This prototype assumes one profile and chronological sync. Independent success prompts explanation. Other outcomes prompt a retry.
 
-Sync is an explicit backend call with { chatId }. It covers native text practice only. Unanswered, pending and dismissed problems are omitted. The integration has no desktop sync control yet.
+Today automatically syncs linked native text practice when opened or refreshed. The explicit nexus.sync call with { chatId } remains available. Unanswered, pending and dismissed problems are omitted.
 
 ## Live desktop verification, 2026-12-15
 

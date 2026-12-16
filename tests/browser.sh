@@ -18,6 +18,20 @@ cleanup() {
 }
 trap cleanup EXIT
 ./nexus --setup
+LP=${XDG_CACHE_HOME:-$HOME/.cache}/nexus-learning/paths-7677420d9df19f91d292a5b90d2515bbde4339eb
+node --experimental-strip-types --input-type=module - "$LP" <<'JS'
+import fs from 'node:fs'
+const { makePath } = await import(process.argv[2] + '/tests/fixtures.ts')
+const path = makePath()
+path.title = 'Learn calculus'
+const nodes = path.modules[0].nodes
+nodes[1].title = 'Chain rule'
+nodes[1].childSessions = []
+nodes[2].title = 'Limits'
+const dir = process.env.NEXUS_HOME + '/data/plugins/learning-path/data/paths'
+fs.mkdirSync(dir, { recursive: true })
+fs.writeFileSync(dir + '/' + path.id + '.json', JSON.stringify({ schemaVersion: 1, revision: 1, path }))
+JS
 for phase in first restart; do
   ./nexus --web >"$NEXUS_HOME/start.log" 2>&1 &
   launcher=$!

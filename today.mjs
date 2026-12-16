@@ -1,3 +1,4 @@
+import { createSessionLauncher } from 'native-launcher'
 import { weeklyPanel } from './weekly-view.mjs'
 import { chapterPanel, reviewPanel } from './chapter-view.mjs'
 import { activate as paths } from 'learning-path'
@@ -5,11 +6,6 @@ import { activate as paths } from 'learning-path'
 export function activate(ctx) {
   const cleanup = [
     paths(ctx),
-    ctx.registerAction({ id: 'sync-practice', name: 'Sync practice to Nexus', run: async context => {
-      await ctx.call('nexus.sync', { chatId: context.sessionId })
-      ctx.app.openView('today')
-    } }),
-    ctx.placeAction({ id: 'sync-practice-bar', actionId: 'sync-practice', location: 'top-bar', sessions: ['practice'] }),
     ctx.registerView({ id: 'today', name: 'Today', mount: (root, signal) => mount(ctx, root, signal) }),
     ctx.registerAction({ id: 'today-open', name: 'Nexus Today', run: () => ctx.app.openView('today') }),
     ctx.placeAction({ id: 'today-sidebar', actionId: 'today-open', location: 'sidebar' })
@@ -39,6 +35,22 @@ function mount(ctx, root, signal) {
   page.append(error, body)
   root.replaceChildren(page)
   let plan, busy = false
+
+  const launcher = createSessionLauncher(ctx)
+  async function launch(node, kind, resume = false) {
+    if (busy || signal.aborted) return
+    busy = true
+    error.replaceChildren()
+    try {
+      if (resume) launcher.open(node.sessions[kind])
+      else await launcher.start({ pathId: node.pathId, nodeId: node.nodeId, kind })
+    } catch (e) {
+      error.textContent = e.message || 'Cannot open the linked session.'
+      error.scrollIntoView({ block: 'nearest' })
+    } finally {
+      busy = false
+    }
+  }
 
   async function send(action, values = {}) {
     if (busy || signal.aborted) return
@@ -115,6 +127,20 @@ function mount(ctx, root, signal) {
       item.append(box)
       box.querySelector('input').focus()
     }
+    if (active && task.reviewId) {
+      controls.append(button('Answer review', () => {
+        const target = body.querySelector('[data-review="' + task.reviewId + '"]')
+        if (!target) return render()
+        target.closest('details').open = true
+        target.scrollIntoView({ block: 'center' })
+        target.querySelector('input')?.focus()
+      }))
+    }
+    if (owner?.node && !task.reviewId && (task.kind || gap)) {
+      const kind = task.kind ?? 'teaching'
+      const resume = !!owner.node.sessions[kind]
+      controls.append(button((resume ? 'Resume ' : 'Start ') + kind, () => launch(owner.node, kind, resume)))
+    }
     if (task.status === 'paused') controls.append(button('Resume', () => act('resume')))
     else controls.append(button('Pause', () => act('pause')))
     if (!task.rest) controls.append(button('Defer', () => edit(form('defer', [
@@ -125,7 +151,7 @@ function mount(ctx, root, signal) {
       ['revisit', 'Revisit on', 'date', revisit],
       ['proof', 'What would resolve it?', 'text', gap?.proof]
     ], 'Save gap', task))))
-    controls.append(button(gap ? 'Resolve' : 'Finish', () => gap
+    if (!task.reviewId) controls.append(button(gap ? 'Resolve' : 'Finish', () => gap
       ? edit(form('finish', [['evidence', 'How did you verify it?']], 'Save evidence', task))
       : act('finish'), next))
     item.append(controls)
@@ -135,7 +161,10 @@ function mount(ctx, root, signal) {
   function render() {
     body.replaceChildren(element('small', 'NEXUS   /   ' + plan.date))
     if (!plan.goal) {
-      body.append(element('h1', 'Your learning goal'), form('goal', [['goal', 'What do you want to learn?']], 'Set goal'))
+      body.append(element('h1', 'Choose a learning path'),
+        element('p', 'Create a path in Learning Paths, then come back here to plan your day.'),
+        button('Open Learning Paths', () => ctx.app.openView('paths'), true),
+        button('Refresh', () => send()))
       return
     }
     body.append(element('h1', plan.goal))
@@ -161,7 +190,8 @@ function mount(ctx, root, signal) {
     weekly.ontoggle = () => { body.dataset.weekly = String(weekly.open) }
     body.append(weekly)
     if (plan.reviews.length) body.append(reviewPanel(plan, send, element, button, form))
-    body.append(chapterPanel(plan, send, element, button, form))
+    if (plan.skipped) body.append(element('p', 'Could not sync ' + plan.skipped + ' linked sessions. Refresh to retry.'))
+    body.append(chapterPanel(plan, send, element, button, form, launch))
     let block
     for (const task of plan.tasks) {
       if (block !== task.block) {

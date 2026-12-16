@@ -1,6 +1,6 @@
 # Training with Nexus Today
 
-Open **Nexus Today** in the LearnHarness sidebar and enter one goal. Use **Learning Paths** to open the hub for a lesson or practice. Return to Today and record progress yourself. Finishing a time slot records work done without making a mastery claim. The practice evidence API remains separate.
+Create a path in **Learning Paths**, then open **Nexus Today** in the LearnHarness sidebar. Start or resume lessons and practice from the day plan. Finishing a time slot records work done without making a mastery claim. The practice evidence API remains separate.
 
 ## Day choices
 
@@ -41,4 +41,4 @@ The adapter reads GET /today and submits changes to POST /today with the date an
 
 Run `node --test tests/*.test.mjs` and `bash tests/smoke.sh "$work/lh" "$work/lp"`. The first suite simulates day changes with a real SQLite file. The second builds the combined plugin, records a finished task and a morning gap through LearnHarness, and checks both after restarting Nexus.
 
-For a browser check, set a goal, finish recall, pause and resume the first work period, then defer a question to today. Check the first evening work period. Switch to recovery, minimum, then full. Resolve the question with evidence and reload to confirm it stayed resolved.
+For a browser check, select a node, finish recall, pause and resume the first work period, then defer a question to today. Check the first evening work period. Switch to recovery, minimum, then full. Resolve the question with evidence and reload to confirm it stayed resolved.
