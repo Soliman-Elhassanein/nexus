@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { training, PlanError } from '../planner.mjs'
-import { scheduleFor } from '../retention.mjs'
-import { practiceGrade } from '../practice.mjs'
+import { training, PlanError } from '../src/server/planner.mjs'
+import { scheduleFor } from '../src/server/retention.mjs'
+import { practiceGrade } from '../src/server/practice.mjs'
 
 function setup(t) {
   const db = new DatabaseSync(':memory:')

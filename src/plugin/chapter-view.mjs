@@ -1,4 +1,4 @@
-import { passes, skills, outcomes } from './stages.mjs'
+import { passes, skills, outcomes } from '../shared/stages.mjs'
 
 export function chapterPanel(plan, send, element, button, form, launch) {
   const panel = element('section', null, 'nx-course')

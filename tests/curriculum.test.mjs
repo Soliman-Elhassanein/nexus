@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { training, PlanError } from '../planner.mjs'
+import { training, PlanError } from '../src/server/planner.mjs'
 
 const date = '2026-12-15'
 const chain = { title: 'Chain rule', prerequisite: 'Function composition',

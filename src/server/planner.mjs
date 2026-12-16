@@ -5,7 +5,7 @@ import { reviewQueue } from './retention.mjs'
 import { randomUUID } from 'node:crypto'
 
 import { PlanError, required, selected, loadCurriculum, saveCurriculum, changeChapter, chapterView } from './curriculum.mjs'
-import { passes } from './stages.mjs'
+import { passes } from '../shared/stages.mjs'
 export { PlanError }
 
 export function localDate(now = new Date()) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { training, PlanError } from '../planner.mjs'
+import { training, PlanError } from '../src/server/planner.mjs'
 
 const a = { pathId: 'p', nodeId: '1', path: 'Math', module: 'Calculus', title: 'Limits',
   goal: 'Explain limits', progression: 'unstarted', sessions: {}, errors: [] }

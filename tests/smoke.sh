@@ -14,9 +14,9 @@ cp "$NEXUS/tests/host.mjs" "$script"
 export NEXUS_DB="$profile/nexus.sqlite" NEXUS_TOKEN=$(openssl rand -hex 32)
 export LH_DATA_DIR="$profile/data" LH_AUTH_FILE="$profile/auth.json" OPENROUTER_API_KEY=fixture
 mkdir -p "$LH_DATA_DIR/plugins/learning-path"
-node "$NEXUS/build-plugin.mjs" "$LP" "$LH_DATA_DIR/plugins/learning-path/dist"
+node "$NEXUS/scripts/build-plugin.mjs" "$LP" "$LH_DATA_DIR/plugins/learning-path/dist"
 start() {
-  node "$NEXUS/server.mjs" >"$profile/log" &
+  node "$NEXUS/src/server/server.mjs" >"$profile/log" &
   pid=$!
   for i in {1..100}; do
     if grep -q listening "$profile/log"; then return; fi
@@ -30,9 +30,9 @@ export NEXUS_PORT=$(awk '/listening/{print $NF}' "$profile/log")
 NODE_ENV=test timeout 45 node_modules/.bin/tsx "$script"
 kill "$pid"
 wait "$pid" || true
-node "$NEXUS/backup.mjs" export "$NEXUS_DB" "$profile/backup.sqlite"
+node "$NEXUS/scripts/backup.mjs" export "$NEXUS_DB" "$profile/backup.sqlite"
 export NEXUS_DB="$profile/restored.sqlite"
-node "$NEXUS/backup.mjs" restore "$profile/backup.sqlite" "$NEXUS_DB"
+node "$NEXUS/scripts/backup.mjs" restore "$profile/backup.sqlite" "$NEXUS_DB"
 start
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict'

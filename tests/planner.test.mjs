@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { training, PlanError, localDate } from '../planner.mjs'
+import { training, PlanError, localDate } from '../src/server/planner.mjs'
 
 const today = '2026-12-15'
 const gap = {

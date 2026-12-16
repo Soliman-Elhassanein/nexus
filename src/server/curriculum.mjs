@@ -1,7 +1,7 @@
 import { scheduleFor, tomorrow } from './retention.mjs'
 import { randomUUID } from 'node:crypto'
 
-import { passes, skills, outcomes } from './stages.mjs'
+import { passes, skills, outcomes } from '../shared/stages.mjs'
 
 export class PlanError extends Error {}
 
